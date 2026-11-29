@@ -9302,13 +9302,24 @@ function scriptGETjson(params, timeoutMs){
   });
 }
 
-function scriptPOSTjson(params){
-  // Para payloads grandes como base64 de imágenes
+function scriptPOSTjson(params, timeoutMs){
+  // Para payloads grandes o envios por lotes sin limite de longitud de URL
   const form=new FormData();
   Object.entries(params).forEach(([k,v])=>form.append(k,v??''));
-  return fetch(SCRIPT_URL,{method:'POST',body:form})
-    .then(r=>r.json())
-    .catch(()=>({ok:false,error:'Error de red'}));
+  const ms=timeoutMs||35000;
+  const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+  const timer=ctrl?setTimeout(()=>{ try{ctrl.abort();}catch(e){} },ms):null;
+  return fetch(SCRIPT_URL,Object.assign({method:'POST',body:form},ctrl?{signal:ctrl.signal}:{}))
+    .then(async r=>{
+      if(timer) clearTimeout(timer);
+      const txt=await r.text();
+      try{ return JSON.parse(txt); }
+      catch(e){ return {ok:false,error:'Respuesta no JSON del servidor'}; }
+    })
+    .catch(err=>{
+      if(timer) clearTimeout(timer);
+      return {ok:false,error:(err&&err.name==='AbortError')?'Tiempo de espera agotado (timeout)':'Error de red'};
+    });
 }
 
 // ── PEDIDO A PRODUCCIÓN / ENVÍO: lo procesa Apps Script (procesarCOD / procesarEnvio). Antes lo hacía el escenario de Make "IKOA EMAIL REGISTRO". ──
@@ -10067,6 +10078,23 @@ async function prodNotificarMensajero(cod){
   if(falta&&!(await uiConfirm('Faltan '+falta+' pieza(s) por marcar como 📦 empacadas. ¿Notificar al mensajero de todos modos? (al notificar, el pedido completo queda como ejecutado y empacado)')))return;
   tallerNotificarMensajero(cod);
 }
+function prodCosturaDelta(cod,ks,nuevoMap){
+  var prev=((window.prodAvance||{})[String(cod).toUpperCase()]||{}).costura||{};
+  var delta={};
+  ks.forEach(function(k){
+    var a=prev[k], b=nuevoMap[k];
+    var sa=a?JSON.stringify(a):'';
+    var sb=b?JSON.stringify(b):'';
+    if(sa!==sb) delta[k]=b?b:null;
+  });
+  return delta;
+}
+function prodChunkArray(arr, size){
+  if(!Array.isArray(arr)||!arr.length) return [[]];
+  var out=[];
+  for(var i=0;i<arr.length;i+=size) out.push(arr.slice(i,i+size));
+  return out;
+}
 async function prodGuardar(completo,reabrir){
   var cod=prodCodAbierto, g=(window.prodGrupos||{})[cod]; if(!g)return;
   var ks=prodKeys(g);
@@ -10077,12 +10105,57 @@ async function prodGuardar(completo,reabrir){
   var det=completo?'Marcar TODO el pedido COD '+cod+' como ejecutado. Saldrá de Producción (en Taller seguirá hasta que se envíe).':(reabrir?'Reabrir el pedido COD '+cod+' en Producción.':'Guardar las piezas marcadas del COD '+cod+' ('+ks.filter(function(k){return prodSel.has(k)}).length+'/'+ks.length+').');
   var usr=await prodPedirClave(completo?'Ejecutado total':(reabrir?'Reabrir pedido':'Guardar avance'),det); if(!usr)return;
   var btns=document.querySelectorAll('#prod-overlay button'); btns.forEach(function(b){b.disabled=true});
+  var progEl=document.getElementById('prod-prog');
+  var progPrev=progEl?progEl.textContent:'';
   try{
-    var r=await scriptGETjson({action:'guardarProdAvance',cod:cod,done:JSON.stringify(Array.from(prodSel).filter(function(k){return ks.indexOf(k)>=0})),completo:completo?'SI':'',usuario:usr,vinil:JSON.stringify(Array.from(prodVinil).filter(function(k){return ks.indexOf(k)>=0})),emp:JSON.stringify(Array.from(prodEmp).filter(function(k){return ks.indexOf(k)>=0})),sub:subJSON(prodSubSt,ks),costura:JSON.stringify(Object.keys(prodCostura).filter(function(k){return ks.indexOf(k)>=0}).reduce(function(o,k){o[k]=prodCostura[k];return o},{}))});
-    if(!r||!r.ok)throw new Error((r&&r.error)||'no se pudo guardar');
-    window.prodAvance[cod.toUpperCase()]={done:Array.from(prodSel),completo:!!completo,usuario:usr,fecha:'',vinil:Array.from(prodVinil),emp:Array.from(prodEmp),sub:JSON.parse(subJSON(prodSubSt,ks)),costura:Object.assign({},prodCostura)};
+    var doneArr=Array.from(prodSel).filter(function(k){return ks.indexOf(k)>=0});
+    var vinArr=Array.from(prodVinil).filter(function(k){return ks.indexOf(k)>=0});
+    var empArr=Array.from(prodEmp).filter(function(k){return ks.indexOf(k)>=0});
+    var costMap={}; ks.forEach(function(k){ if(prodCostura[k]) costMap[k]=prodCostura[k]; });
+    var delta=prodCosturaDelta(cod,ks,costMap);
+    var deltaKeys=Object.keys(delta), LOTE_COST=40;
+    var lotesCost=[];
+    if(deltaKeys.length<=LOTE_COST){
+      lotesCost.push(delta);
+    } else {
+      for(var i=0;i<deltaKeys.length;i+=LOTE_COST){
+        var chunk={};
+        deltaKeys.slice(i,i+LOTE_COST).forEach(function(k){ chunk[k]=delta[k]; });
+        lotesCost.push(chunk);
+      }
+    }
+    var LOTE_ARR=250;
+    var doneChunks=prodChunkArray(doneArr,LOTE_ARR);
+    var vinChunks=prodChunkArray(vinArr,LOTE_ARR);
+    var empChunks=prodChunkArray(empArr,LOTE_ARR);
+    var totalPasos=Math.max(lotesCost.length, doneChunks.length, vinChunks.length, empChunks.length);
+    var subStr=subJSON(prodSubSt,ks);
+    var r=null;
+    for(var j=0;j<totalPasos;j++){
+      var esUltimo=(j===totalPasos-1);
+      if(progEl && totalPasos>1) progEl.textContent='Guardando lote '+(j+1)+'/'+totalPasos+'…';
+      var payload={
+        action:'guardarProdAvance',
+        cod:cod,
+        done:JSON.stringify(doneChunks[Math.min(j,doneChunks.length-1)]),
+        completo:(esUltimo&&completo)?'SI':'',
+        usuario:usr,
+        vinil:JSON.stringify(vinChunks[Math.min(j,vinChunks.length-1)]),
+        emp:JSON.stringify(empChunks[Math.min(j,empChunks.length-1)]),
+        sub:subStr
+      };
+      if(j<lotesCost.length) payload.costura_delta=JSON.stringify(lotesCost[j]);
+      r=await scriptPOSTjson(payload,40000);
+      if(!r||!r.ok)throw new Error((r&&r.error)||'no se pudo guardar');
+    }
+    if(progEl) progEl.textContent=progPrev;
+    window.prodAvance[cod.toUpperCase()]={done:Array.from(prodSel),completo:!!completo,usuario:usr,fecha:'',vinil:Array.from(prodVinil),emp:Array.from(prodEmp),sub:JSON.parse(subStr),costura:Object.assign({},prodCostura)};
     prodDirty=false; prodCerrarTablet(true);
-  }catch(e){ btns.forEach(function(b){b.disabled=false}); alert('✗ No se guardó: '+e.message); }
+  }catch(e){
+    if(progEl) progEl.textContent=progPrev;
+    btns.forEach(function(b){b.disabled=false});
+    alert('✗ No se guardó: '+e.message);
+  }
 }
 async function abrirProduccionTablet(cod){
   var g=(window.prodGrupos||{})[cod]; if(!g){alert('Pedido no encontrado');return;}
