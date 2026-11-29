@@ -63,6 +63,15 @@
       "web": "stickers/dtf/web/S.V.D1.png",
       "fecha": "2026-11-18",
       "produccion": "stickers/dtf/print/S.V.D1.png"
+    },
+    {
+      "codigo": "S.V.D2",
+      "tecnica": "dtf",
+      "catalogo": "V",
+      "tematica": "Navidad",
+      "nombre": null,
+      "web": "stickers/dtf/web/S.V.D2.png",
+      "fecha": "2026-11-29"
     }
   ],
   "tematicas": [
