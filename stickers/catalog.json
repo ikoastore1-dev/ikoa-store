@@ -72,11 +72,21 @@
       "web": "stickers/dtf/web/S.V.D1.png",
       "fecha": "2026-11-18",
       "produccion": "stickers/dtf/print/S.V.D1.png"
+    },
+    {
+      "codigo": "S.A.D1",
+      "tecnica": "dtf",
+      "catalogo": "A",
+      "tematica": "Navidad",
+      "nombre": null,
+      "web": "stickers/dtf/web/S.A.D1.png",
+      "fecha": "2026-11-29"
     }
   ],
   "tematicas": [
     "Chef",
-    "Banderas"
+    "Banderas",
+    "Navidad"
   ],
   "retirados": [
     "S.V.86"
