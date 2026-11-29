@@ -81,6 +81,15 @@
       "nombre": null,
       "web": "stickers/dtf/web/S.A.D1.png",
       "fecha": "2026-11-29"
+    },
+    {
+      "codigo": "S.A.D2",
+      "tecnica": "dtf",
+      "catalogo": "A",
+      "tematica": "Navidad",
+      "nombre": null,
+      "web": "stickers/dtf/web/S.A.D2.png",
+      "fecha": "2026-11-29"
     }
   ],
   "tematicas": [
