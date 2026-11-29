@@ -65,15 +65,6 @@
       "produccion": "stickers/dtf/print/S.V.D1.png"
     },
     {
-      "codigo": "S.A.D1",
-      "tecnica": "dtf",
-      "catalogo": "A",
-      "tematica": "Navidad",
-      "nombre": null,
-      "web": "stickers/dtf/web/S.A.D1.png",
-      "fecha": "2026-11-29"
-    },
-    {
       "codigo": "S.A.D2",
       "tecnica": "dtf",
       "catalogo": "A",
@@ -90,6 +81,7 @@
   ],
   "retirados": [
     "S.V.86",
-    "S.V.87"
+    "S.V.87",
+    "S.A.D1"
   ]
 }
