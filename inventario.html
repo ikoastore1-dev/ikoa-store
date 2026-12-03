@@ -9303,25 +9303,23 @@ function scriptGETjson(params, timeoutMs){
 }
 
 function scriptPOSTjson(params, timeoutMs){
-  // Para payloads grandes o envios por lotes sin limite de longitud de URL
-  const form=new FormData();
-  Object.entries(params).forEach(([k,v])=>form.append(k,v??''));
-  const ms=timeoutMs||35000;
-  const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
-  const timer=ctrl?setTimeout(()=>{ try{ctrl.abort();}catch(e){} },ms):null;
-  return fetch(SCRIPT_URL,Object.assign({method:'POST',body:form},ctrl?{signal:ctrl.signal}:{}))
-    .then(async r=>{
-      if(timer) clearTimeout(timer);
-      const txt=await r.text();
-      try{ return JSON.parse(txt); }
-      catch(e){ return {ok:false,error:'Respuesta no JSON del servidor'}; }
+  const form = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => form.append(k, v ?? ''));
+  const ms = timeoutMs || 35000;
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, ms) : null;
+  return fetch(SCRIPT_URL, Object.assign({ method: 'POST', body: form }, ctrl ? { signal: ctrl.signal } : {}))
+    .then(async r => {
+      if (timer) clearTimeout(timer);
+      const txt = await r.text();
+      try { return JSON.parse(txt); }
+      catch (e) { return { ok: false, error: 'Respuesta no JSON del servidor: ' + txt.slice(0, 120) }; }
     })
-    .catch(err=>{
-      if(timer) clearTimeout(timer);
-      return {ok:false,error:(err&&err.name==='AbortError')?'Tiempo de espera agotado (timeout)':'Error de red'};
+    .catch(err => {
+      if (timer) clearTimeout(timer);
+      return { ok: false, error: (err && err.name === 'AbortError') ? 'Tiempo de espera agotado (timeout)' : ('Error de red: ' + (err && err.message || '')) };
     });
 }
-
 // ── PEDIDO A PRODUCCIÓN / ENVÍO: lo procesa Apps Script (procesarCOD / procesarEnvio). Antes lo hacía el escenario de Make "IKOA EMAIL REGISTRO". ──
 const PROCESO_COD_APPS_SCRIPT=true;      // true = Apps Script · false = vuelve al webhook de Make como antes
 let PROCESO_TIMEOUT_MS=120000;
@@ -10095,69 +10093,155 @@ function prodChunkArray(arr, size){
   for(var i=0;i<arr.length;i+=size) out.push(arr.slice(i,i+size));
   return out;
 }
+function prodModalPasosAbrir(titulo, pasos){
+  var old = document.getElementById('prod-save-modal');
+  if (old) old.remove();
+  var m = document.createElement('div');
+  m.id = 'prod-save-modal';
+  m.className = 'modal-overlay ui-dark';
+  m.style.zIndex = 200001;
+  m.innerHTML =
+    '<div class="modal" role="dialog" aria-modal="true" style="max-width:440px">' +
+      '<div class="modal-icon" id="psm-ico">⏳</div>' +
+      '<div class="modal-title" id="psm-tit">' + prodEsc(titulo) + '</div>' +
+      '<div id="psm-list" style="text-align:left;font-size:13px;margin:14px 0;display:flex;flex-direction:column;gap:8px">' +
+        pasos.map(function(p, i){
+          return '<div id="psm-p-' + i + '" style="display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:8px;background:var(--surface2);border:1px solid var(--border)">' +
+            '<span id="psm-ic-' + i + '">⚪</span>' +
+            '<div style="flex:1"><div style="font-weight:700">' + prodEsc(p) + '</div><div id="psm-det-' + i + '" style="font-size:11px;color:var(--muted)"></div></div>' +
+          '</div>';
+        }).join('') +
+      '</div>' +
+      '<div id="psm-err" style="display:none;background:#2a1010;border:1px solid var(--danger);border-radius:8px;padding:10px;font-size:12px;color:var(--danger);margin-bottom:12px;text-align:left;word-break:break-word"></div>' +
+      '<div class="modal-btns" id="psm-btns" style="display:none"><button class="modal-confirm" id="psm-ok">Entendido</button></div>' +
+    '</div>';
+  document.body.appendChild(m);
+  return {
+    el: m,
+    estado: function(i, tipo, det){
+      var ic = document.getElementById('psm-ic-' + i);
+      var dt = document.getElementById('psm-det-' + i);
+      var bx = document.getElementById('psm-p-' + i);
+      if (ic) ic.innerHTML = tipo === 'run' ? '<span class="spinner">↻</span>' : (tipo === 'ok' ? '✅' : (tipo === 'err' ? '❌' : '⚪'));
+      if (dt && det !== undefined) dt.textContent = det;
+      if (bx) bx.style.borderColor = tipo === 'ok' ? 'var(--accent)' : (tipo === 'err' ? 'var(--danger)' : 'var(--border)');
+    },
+    finOk: function(texto, onCerrar){
+      var ico = document.getElementById('psm-ico'), tit = document.getElementById('psm-tit'), btns = document.getElementById('psm-btns'), ok = document.getElementById('psm-ok');
+      if (ico) ico.textContent = '✅';
+      if (tit) tit.textContent = texto || 'Cambios guardados';
+      if (btns) btns.style.display = 'flex';
+      if (ok){ ok.textContent = 'Continuar'; ok.onclick = function(){ m.remove(); if (onCerrar) onCerrar(); }; }
+    },
+    finError: function(mensaje){
+      var ico = document.getElementById('psm-ico'), tit = document.getElementById('psm-tit'), er = document.getElementById('psm-err'), btns = document.getElementById('psm-btns'), ok = document.getElementById('psm-ok');
+      if (ico) ico.textContent = '❌';
+      if (tit) tit.textContent = 'Error al guardar';
+      if (er){ er.style.display = 'block'; er.textContent = mensaje; }
+      if (btns) btns.style.display = 'flex';
+      if (ok){ ok.textContent = 'Cerrar'; ok.onclick = function(){ m.remove(); }; }
+    }
+  };
+}
+
 async function prodGuardar(completo,reabrir){
-  var cod=prodCodAbierto, g=(window.prodGrupos||{})[cod]; if(!g)return;
-  var ks=prodKeys(g);
-  if(completo){ prodSel=new Set(ks); }
-  if(reabrir&&ks.length){ prodSel.delete(ks[ks.length-1]); }
-  var autoComp=!completo&&!reabrir&&ks.length>0&&ks.every(function(k){return prodSel.has(k)}); if(autoComp)completo=true;
-  if(completo){ ks.forEach(function(k){ prodVinil.add(k); }); }   /* pedido 100% fabricado: el vinil de todas las piezas queda hecho */
-  var det=completo?'Marcar TODO el pedido COD '+cod+' como ejecutado. Saldrá de Producción (en Taller seguirá hasta que se envíe).':(reabrir?'Reabrir el pedido COD '+cod+' en Producción.':'Guardar las piezas marcadas del COD '+cod+' ('+ks.filter(function(k){return prodSel.has(k)}).length+'/'+ks.length+').');
-  var usr=await prodPedirClave(completo?'Ejecutado total':(reabrir?'Reabrir pedido':'Guardar avance'),det); if(!usr)return;
-  var btns=document.querySelectorAll('#prod-overlay button'); btns.forEach(function(b){b.disabled=true});
-  var progEl=document.getElementById('prod-prog');
-  var progPrev=progEl?progEl.textContent:'';
-  try{
-    var doneArr=Array.from(prodSel).filter(function(k){return ks.indexOf(k)>=0});
-    var vinArr=Array.from(prodVinil).filter(function(k){return ks.indexOf(k)>=0});
-    var empArr=Array.from(prodEmp).filter(function(k){return ks.indexOf(k)>=0});
-    var costMap={}; ks.forEach(function(k){ if(prodCostura[k]) costMap[k]=prodCostura[k]; });
-    var delta=prodCosturaDelta(cod,ks,costMap);
-    var deltaKeys=Object.keys(delta), LOTE_COST=40;
-    var lotesCost=[];
-    if(deltaKeys.length<=LOTE_COST){
+  var cod = prodCodAbierto, g = (window.prodGrupos || {})[cod];
+  if (!g) return;
+  var ks = prodKeys(g);
+  if (completo){ prodSel = new Set(ks); }
+  if (reabrir && ks.length){ prodSel.delete(ks[ks.length - 1]); }
+  var autoComp = !completo && !reabrir && ks.length > 0 && ks.every(function(k){ return prodSel.has(k); });
+  if (autoComp) completo = true;
+  if (completo){ ks.forEach(function(k){ prodVinil.add(k); }); }
+
+  var det = completo
+    ? 'Marcar TODO el pedido COD ' + cod + ' como ejecutado.'
+    : (reabrir ? 'Reabrir el pedido COD ' + cod + ' en Producción.' : 'Guardar cambios del COD ' + cod + ' (' + ks.filter(function(k){ return prodSel.has(k); }).length + '/' + ks.length + ' hechas).');
+  var usr = await prodPedirClave(completo ? 'Ejecutado total' : (reabrir ? 'Reabrir pedido' : 'Guardar avance'), det);
+  if (!usr) return;
+
+  var btns = document.querySelectorAll('#prod-overlay button');
+  btns.forEach(function(b){ b.disabled = true; });
+
+  var pm = prodModalPasosAbrir('Guardando COD ' + cod, [
+    'Preparando cambios del pedido',
+    'Enviando datos al servidor',
+    'Confirmando escritura en Google Sheets'
+  ]);
+  var pasoActual = 0;
+
+  try {
+    pm.estado(0, 'run', 'Empacando piezas, vinil, sublimación y costureras…');
+    var doneArr = Array.from(prodSel).filter(function(k){ return ks.indexOf(k) >= 0; });
+    var vinArr  = Array.from(prodVinil).filter(function(k){ return ks.indexOf(k) >= 0; });
+    var empArr  = Array.from(prodEmp).filter(function(k){ return ks.indexOf(k) >= 0; });
+    var costMap = {};
+    ks.forEach(function(k){ if (prodCostura[k]) costMap[k] = prodCostura[k]; });
+    var delta = prodCosturaDelta(cod, ks, costMap);
+    var deltaKeys = Object.keys(delta), LOTE_COST = 40;
+    var lotesCost = [];
+    if (deltaKeys.length <= LOTE_COST){
       lotesCost.push(delta);
     } else {
-      for(var i=0;i<deltaKeys.length;i+=LOTE_COST){
-        var chunk={};
-        deltaKeys.slice(i,i+LOTE_COST).forEach(function(k){ chunk[k]=delta[k]; });
+      for (var i = 0; i < deltaKeys.length; i += LOTE_COST){
+        var chunk = {};
+        deltaKeys.slice(i, i + LOTE_COST).forEach(function(k){ chunk[k] = delta[k]; });
         lotesCost.push(chunk);
       }
     }
-    var LOTE_ARR=250;
-    var doneChunks=prodChunkArray(doneArr,LOTE_ARR);
-    var vinChunks=prodChunkArray(vinArr,LOTE_ARR);
-    var empChunks=prodChunkArray(empArr,LOTE_ARR);
-    var totalPasos=Math.max(lotesCost.length, doneChunks.length, vinChunks.length, empChunks.length);
-    var subStr=subJSON(prodSubSt,ks);
-    var r=null;
-    for(var j=0;j<totalPasos;j++){
-      var esUltimo=(j===totalPasos-1);
-      if(progEl && totalPasos>1) progEl.textContent='Guardando lote '+(j+1)+'/'+totalPasos+'…';
-      var payload={
-        action:'guardarProdAvance',
-        cod:cod,
-        done:JSON.stringify(doneChunks[Math.min(j,doneChunks.length-1)]),
-        completo:(esUltimo&&completo)?'SI':'',
-        usuario:usr,
-        vinil:JSON.stringify(vinChunks[Math.min(j,vinChunks.length-1)]),
-        emp:JSON.stringify(empChunks[Math.min(j,empChunks.length-1)]),
-        sub:subStr
+    var LOTE_ARR = 250;
+    var doneChunks = prodChunkArray(doneArr, LOTE_ARR);
+    var vinChunks  = prodChunkArray(vinArr, LOTE_ARR);
+    var empChunks  = prodChunkArray(empArr, LOTE_ARR);
+    var totalPasos = Math.max(lotesCost.length, doneChunks.length, vinChunks.length, empChunks.length);
+    var subStr = subJSON(prodSubSt, ks);
+    pm.estado(0, 'ok', ks.length + ' pieza(s) · ' + totalPasos + ' lote(s) a enviar');
+
+    pasoActual = 1;
+    var r = null;
+    for (var j = 0; j < totalPasos; j++){
+      var esUltimo = (j === totalPasos - 1);
+      pm.estado(1, 'run', 'Enviando lote ' + (j + 1) + ' de ' + totalPasos + '…');
+      var payload = {
+        action: 'guardarProdAvance',
+        cod: cod,
+        done: JSON.stringify(doneChunks[Math.min(j, doneChunks.length - 1)]),
+        completo: (esUltimo && completo) ? 'SI' : '',
+        usuario: usr,
+        vinil: JSON.stringify(vinChunks[Math.min(j, vinChunks.length - 1)]),
+        emp: JSON.stringify(empChunks[Math.min(j, empChunks.length - 1)]),
+        sub: subStr
       };
-      if(j<lotesCost.length) payload.costura_delta=JSON.stringify(lotesCost[j]);
-      r=await scriptPOSTjson(payload,40000);
-      if(!r||!r.ok)throw new Error((r&&r.error)||'no se pudo guardar');
+      if (j < lotesCost.length) payload.costura_delta = JSON.stringify(lotesCost[j]);
+      r = await scriptPOSTjson(payload, 40000);
+      if (!r || !r.ok) throw new Error((r && r.error) || 'El servidor no confirmó el lote ' + (j + 1));
     }
-    if(progEl) progEl.textContent=progPrev;
-    window.prodAvance[cod.toUpperCase()]={done:Array.from(prodSel),completo:!!completo,usuario:usr,fecha:'',vinil:Array.from(prodVinil),emp:Array.from(prodEmp),sub:JSON.parse(subStr),costura:Object.assign({},prodCostura)};
-    prodDirty=false; prodCerrarTablet(true);
-  }catch(e){
-    if(progEl) progEl.textContent=progPrev;
-    btns.forEach(function(b){b.disabled=false});
-    alert('✗ No se guardó: '+e.message);
+    pm.estado(1, 'ok', 'Enviado correctamente (' + totalPasos + '/' + totalPasos + ')');
+
+    pasoActual = 2;
+    pm.estado(2, 'run', 'Actualizando estado local…');
+    window.prodAvance[cod.toUpperCase()] = {
+      done: Array.from(prodSel),
+      completo: !!completo,
+      usuario: usr,
+      fecha: '',
+      vinil: Array.from(prodVinil),
+      emp: Array.from(prodEmp),
+      sub: JSON.parse(subStr),
+      costura: Object.assign({}, prodCostura)
+    };
+    prodDirty = false;
+    pm.estado(2, 'ok', 'Guardado por ' + usr);
+
+    pm.finOk('COD ' + cod + ' guardado', function(){
+      prodCerrarTablet(true);
+    });
+  } catch (e) {
+    pm.estado(pasoActual, 'err', 'Falló en este paso');
+    pm.finError('No se pudo guardar: ' + (e && e.message ? e.message : String(e)));
+    btns.forEach(function(b){ b.disabled = false; });
   }
-}
-async function abrirProduccionTablet(cod){
+}async function abrirProduccionTablet(cod){
   var g=(window.prodGrupos||{})[cod]; if(!g){alert('Pedido no encontrado');return;}
   prodPrefijos(g.packs);
   var o0=document.getElementById('prod-overlay'); if(o0)o0.remove();
