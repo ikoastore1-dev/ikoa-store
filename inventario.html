@@ -10263,7 +10263,7 @@ async function prodGuardar(completo,reabrir){
         emp: JSON.stringify(empChunks[Math.min(j, empChunks.length - 1)]),
         sub: subStr
       };
-      if (j < lotesCost.length) payload.costura_delta = JSON.stringify(lotesCost[j]);
+      payload.costura = JSON.stringify(costMap); if (j < lotesCost.length) payload.costura_delta = JSON.stringify(lotesCost[j]);
       r = await scriptPOSTjson(payload, 40000);
       if (!r || !r.ok) throw new Error((r && r.error) || 'El servidor no confirmó el lote ' + (j + 1));
     }
