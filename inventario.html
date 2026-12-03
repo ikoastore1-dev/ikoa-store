@@ -9673,7 +9673,7 @@ window.COSTURERAS=null;
 var COSTURA_COLORES=['#2563eb','#db2777','#059669','#d97706','#7c3aed','#0891b2','#be123c','#4d7c0f'];
 async function costurasCargar(forzar){ if(window.COSTURERAS&&!forzar) return; try{ var r=await scriptGETjson({action:'leerCosturas'},10000); window.COSTURERAS=(r&&r.ok&&r.nombres&&r.nombres.length)?r.nombres:['Costurera 1','Costurera 2']; }catch(e){ window.COSTURERAS=window.COSTURERAS||['Costurera 1','Costurera 2']; } }
 function costuraColor(n){ var i=(window.COSTURERAS||[]).indexOf(n); return COSTURA_COLORES[(i<0?0:i)%COSTURA_COLORES.length]; }
-function costuraEnt(v){ if(!v) return null; if(typeof v==='string') return {c:v}; return v; }
+function costuraEnt(v){ if(!v) return null; if(typeof v==='string') return {c:v}; return Object.assign({}, v); }
 function costuraAhora(){ var d=new Date(),z=function(n){return ('0'+n).slice(-2)}; return z(d.getDate())+'/'+z(d.getMonth()+1)+' '+z(d.getHours())+':'+z(d.getMinutes()); }
 function costuraEstado(e){ return e.pag?'pag':(e.est==='ok'?'ok':(e.est==='rep'?'rep':'taller')); }
 function prodInfoPieza(g,key){ var r={t:'',m:''}; prodPrefijos(g&&g.packs); (g&&g.packs||[]).forEach(function(p,k){ prodKeysPack(p,k).forEach(function(x){ if(x.key===key){ r.t=x.txt; r.m=((p.pack||'')+' '+(p.modelo||'')).trim(); } }); }); return r; }
@@ -10263,7 +10263,7 @@ async function prodGuardar(completo,reabrir){
         emp: JSON.stringify(empChunks[Math.min(j, empChunks.length - 1)]),
         sub: subStr
       };
-      payload.costura = JSON.stringify(costMap); if (j < lotesCost.length) payload.costura_delta = JSON.stringify(lotesCost[j]);
+      if (j < lotesCost.length && Object.keys(lotesCost[j]).length) payload.costura_delta = JSON.stringify(lotesCost[j]);
       r = await scriptPOSTjson(payload, 40000);
       if (!r || !r.ok) throw new Error((r && r.error) || 'El servidor no confirmó el lote ' + (j + 1));
     }
