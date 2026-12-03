@@ -2561,6 +2561,7 @@ function enviarAlScript(data){
     setTimeout(()=>{ document.body.removeChild(form); resolve(true); }, 8000);
     form.submit();
   });
+  prodResaltarLogos(host);
 }
 
 async function init(){
@@ -3787,6 +3788,7 @@ function cambiarCantidadModalPrecio(delta){
       document.getElementById('precios-modal-'+k).textContent=preciosModalCantidad;
     }
   });
+  prodResaltarLogos(host);
 }
 
 function cambiarSubcantidadModal(tipo,delta){
@@ -4054,6 +4056,7 @@ function filtrarVentas(){
     }
     return true;
   });
+  prodResaltarLogos(host);
 }
 
 function esCambioVenta(r){ return String(r.fuente||'')==='Cambio' || /^CAMBIO\|/i.test(String(r.mensaje||'')); }
@@ -4452,6 +4455,7 @@ function montarSubnav(){
       el.insertBefore(bar,el.firstChild);
     });
   });
+  prodResaltarLogos(host);
 }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',montarSubnav); else montarSubnav();
 function switchTab(tab){
@@ -5538,6 +5542,7 @@ function cambioPedirClaveOriginal(titulo,sub){
     function ok(){ var c=inp.value.trim().toUpperCase(); if(typeof USUARIOS!=='undefined'&&USUARIOS[c]) fin(USUARIOS[c]); else { o.querySelector('#cmb-err').textContent='❌ Código incorrecto — acceso denegado'; inp.value=''; inp.focus(); } }
     o.querySelector('#cmb-ok').onclick=ok; o.querySelector('#cmb-no').onclick=function(){fin(null)}; inp.onkeydown=function(e){ if(e.key==='Enter') ok(); };
   });
+  prodResaltarLogos(host);
 }
 async function cambioGuardar(base,el,nombre,cedula){
   var val=el.checked, motivo='', original='', ref='';
@@ -5656,6 +5661,7 @@ function uniAcoplar(listEl,tab){
     cards[bs[0]].parentNode.insertBefore(w,cards[bs[0]]); w.appendChild(h);
     bs.forEach(function(b){ cards[b].style.marginBottom='10px'; w.appendChild(cards[b]); });
   });
+  prodResaltarLogos(host);
 }
 function uniCerrar(){ var o=document.getElementById('uni-overlay'); if(o)o.remove(); document.body.style.overflow=''; }
 async function uniAbrir(base,cedula,nombre){
@@ -6012,6 +6018,7 @@ function mostrarAuthGen(icon, title, subtitle){
     document.getElementById('modal-auth-gen').classList.remove('hidden');
     setTimeout(()=>document.getElementById('auth-gen-unlock').focus(),100);
   });
+  prodResaltarLogos(host);
 }
 
 function confirmarAuthGen(){
@@ -7149,6 +7156,7 @@ function ajusteLegacy(t){
     var gen=g2?(g2.charAt(0).toUpperCase()+g2.slice(1).toLowerCase()):'';
     return g+' '+a.toUpperCase()+'/'+l.toUpperCase()+(gen&&gen.toLowerCase()!==String(g).toLowerCase()?'.'+gen:'');
   });
+  prodResaltarLogos(host);
 }
 function ajusteBtn(key,tipo,items,recarga,compacto){
   window._ajData[key]={tipo,items,recarga};
@@ -7166,6 +7174,7 @@ function ajusteToks(str){
     if(sl){ const p=sl[2].split('.'); largoT=p[0].toUpperCase(); largoG=p[1]?(AJ_GENEROS.find(g=>g.toLowerCase()===p[1].toLowerCase())||''):''; }
     return {t,cont:false,gen,sp:m[2],resto:m[4],base:(sl?sl[1]:m[3]).toUpperCase(),largoT,largoG,primero:m[1]};
   });
+  prodResaltarLogos(host);
 }
 function ajusteAbrir(key){
   const d=window._ajData[key]; if(!d) return;
@@ -8637,6 +8646,7 @@ function toggleEnvioModos(){
     const b=document.getElementById(id);
     if(b){ b.style.borderColor='var(--border)'; b.style.background='var(--surface2)'; b.style.color='var(--muted)'; }
   });
+  prodResaltarLogos(host);
 }
 
 async function buscarVerMockup(btn,cod,nombre){
@@ -9300,6 +9310,7 @@ function scriptGETjson(params, timeoutMs){
     document.body.appendChild(script);
     setTimeout(()=>{ if(window[cb]){ delete window[cb]; try{document.body.removeChild(script);}catch(e){} reject(new Error('Timeout')); }},timeoutMs||15000);
   });
+  prodResaltarLogos(host);
 }
 
 function scriptPOSTjson(params, timeoutMs){
@@ -9319,6 +9330,7 @@ function scriptPOSTjson(params, timeoutMs){
       if (timer) clearTimeout(timer);
       return { ok: false, error: (err && err.name === 'AbortError') ? 'Tiempo de espera agotado (timeout)' : ('Error de red: ' + (err && err.message || '')) };
     });
+  prodResaltarLogos(host);
 }
 // ── PEDIDO A PRODUCCIÓN / ENVÍO: lo procesa Apps Script (procesarCOD / procesarEnvio). Antes lo hacía el escenario de Make "IKOA EMAIL REGISTRO". ──
 const PROCESO_COD_APPS_SCRIPT=true;      // true = Apps Script · false = vuelve al webhook de Make como antes
@@ -9400,6 +9412,7 @@ function copiarLink(){
     btn.textContent='✓ Copiado!';
     setTimeout(()=>btn.textContent='📋 Copiar Link',2000);
   });
+  prodResaltarLogos(host);
 }
 
 function enviarLinkWhatsApp(){
@@ -9505,6 +9518,7 @@ function impSeleccionarTodos(){
     const chk=document.getElementById('imp-chk-'+i);
     if(chk) chk.checked=true;
   });
+  prodResaltarLogos(host);
 }
 
 function impImprimirSeleccionados(){
@@ -9677,6 +9691,20 @@ function costuraEnt(v){ if(!v) return null; if(typeof v==='string') return {c:v}
 function costuraAhora(){ var d=new Date(),z=function(n){return ('0'+n).slice(-2)}; return z(d.getDate())+'/'+z(d.getMonth()+1)+' '+z(d.getHours())+':'+z(d.getMinutes()); }
 function costuraEstado(e){ return e.pag?'pag':(e.est==='ok'?'ok':(e.est==='rep'?'rep':'taller')); }
 function prodInfoPieza(g,key){ var r={t:'',m:''}; prodPrefijos(g&&g.packs); (g&&g.packs||[]).forEach(function(p,k){ prodKeysPack(p,k).forEach(function(x){ if(x.key===key){ r.t=x.txt; r.m=((p.pack||'')+' '+(p.modelo||'')).trim(); } }); }); return r; }
+var prodLogoConf = new Set();
+
+function prodResaltarLogos(host){
+  if (!host) return;
+  var reLogo = /(logo\s*(pecho|espalda|manga)|estampado\s*logo)/i;
+  host.querySelectorAll('td, span, div, label').forEach(function(el){
+    if (el.children.length === 0 && reLogo.test(el.textContent || '')){
+      el.style.color = '#dc2626';
+      el.style.fontWeight = '800';
+    }
+  });
+  prodResaltarLogos(host);
+}
+
 function prodPintarCostura(host){
   if(!host) return;
   var nombres=window.COSTURERAS||[], g=(window.prodGrupos||{})[prodCodAbierto];
@@ -9729,6 +9757,15 @@ function prodPintarCostura(host){
       if(si||sc2) row.style.textDecoration='line-through'; else row.style.textDecoration=''; }
     else row.style.textDecoration='';
     lab('VINIL'); btn(vin?'🎨 Listo ✔':'🎨 Marcar listo','#7c3aed',vin,function(){ if(prodVinil.has(k)) prodVinil.delete(k); else prodVinil.add(k); refrescar(); });
+    var tieneLogoRow = /logo\s*(pecho|espalda|manga)/i.test(row.textContent || '');
+    if (tieneLogoRow){
+      var lconf = prodLogoConf.has(k);
+      btn(lconf ? '🔴 Logo colocado ✔' : '🔴 Confirmar logo', '#dc2626', lconf, function(){
+        if (prodLogoConf.has(k)) prodLogoConf.delete(k);
+        else prodLogoConf.add(k);
+        refrescar();
+      });
+    }
     var d=document.createElement('span'); d.style.cssText='width:1px;height:16px;background:#d4d4d8;margin:0 4px;'; box.appendChild(d);
     lab('COSTURA');
     if(e&&e.pag){
@@ -9748,6 +9785,7 @@ function prodPintarCostura(host){
     if(row.tagName==='TR'){ var tr=document.createElement('tr'); tr.className='cstr-row'; var td=document.createElement('td'); td.colSpan=Math.max(row.cells.length,1); td.style.cssText='padding:0 0 4px;border:0;'; td.appendChild(box); tr.appendChild(td); row.parentNode.insertBefore(tr,row.nextSibling); }
     else { var w=document.createElement('div'); w.className='cstr-row'; w.appendChild(box); row.parentNode.insertBefore(w,row.nextSibling); }
   });
+  prodResaltarLogos(host);
 }
 async function costurasAgregar(){
   var a=await uiPrompt('Nombre de la nueva costurera:'); if(a===null) return; a=a.trim(); if(!a) return;
@@ -10047,6 +10085,7 @@ function prodPedirClaveOriginal(titulo,detalle){
     function go(){var c=inp.value.trim().toUpperCase(); if(!USUARIOS[c]){m.querySelector('#pc-err').textContent='❌ Código incorrecto';inp.value='';inp.focus();return;} fin(c+' - '+USUARIOS[c]);}
     m.querySelector('#pc-si').onclick=go; m.querySelector('#pc-no').onclick=function(){fin(null)}; inp.onkeydown=function(e){if(e.key==='Enter')go()};
   });
+  prodResaltarLogos(host);
 }
 async function prodCerrarTablet(forzar){
   if(prodDirty&&!forzar&&!await uiConfirm('Hay piezas marcadas sin guardar. ¿Cerrar sin guardar?'))return;
@@ -10198,6 +10237,20 @@ function prodModalPasosAbrir(titulo, pasos){
 async function prodGuardar(completo,reabrir){
   var cod = prodCodAbierto, g = (window.prodGrupos || {})[cod];
   if (!g) return;
+  var hostChk = document.getElementById('prod-packs');
+  if (hostChk && !completo && !reabrir){
+    var sinConf = [];
+    hostChk.querySelectorAll('.pchk').forEach(function(c){
+      var k = c.dataset.k, row = c.closest('tr') || c.closest('label');
+      if (row && /logo\s*(pecho|espalda|manga)/i.test(row.textContent || '') && !prodLogoConf.has(k)){
+        sinConf.push(k);
+      }
+    });
+    if (sinConf.length > 0){
+      var okLogo = await uiConfirm('Hay ' + sinConf.length + ' pieza(s) con logo sin confirmar como colocadas. ¿Deseas guardar de todos modos?');
+      if (!okLogo) return;
+    }
+  }
   var ks = prodKeys(g);
   if (completo){ prodSel = new Set(ks); }
   if (reabrir && ks.length){ prodSel.delete(ks[ks.length - 1]); }
@@ -11410,6 +11463,7 @@ function tallerToggleCard(cod){
     c.classList.toggle('tl-abierta',on); c.classList.toggle('tl-cerr',!on);
     if(on) setTimeout(function(){ c.scrollIntoView({behavior:'smooth',block:'start'}); },30);
   });
+  prodResaltarLogos(host);
 }
 function tallerWaBtn(g){
   var t=String(g.celular||'').replace(/\D/g,''); if(!t)return '<span style="font-size:11px;color:var(--muted);">Sin celular</span>';
@@ -18088,6 +18142,7 @@ function uiModal(o){
     var no=m.querySelector('#ui-no'); if(no) no.onclick=function(){ fin(o.input?null:false); };
     m.addEventListener('mousedown',function(e){ if(e.target===m&&o.cancel!==false) fin(o.input?null:false); });
   });
+  prodResaltarLogos(host);
 }
 function uiConfirm(msg){
   msg=String(msg==null?'':msg); var mm=msg.match(/^\s*([^\w\s¿¡(]{1,4}️?)\s*/u); var icon='❓';
