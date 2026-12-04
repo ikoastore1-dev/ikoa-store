@@ -18383,5 +18383,37 @@ function prodBuscar(){
   var p=window.cargarProduccion; if(typeof p==='function') window.cargarProduccion=async function(){ var r=await p.apply(this,arguments); try{ prodBuscar(); }catch(e){} return r; };
 })();
 </script>
-</body>
+
+<script>
+(function(){
+  function asegurarBotonLoteCola(){
+    var list = document.getElementById('cola-list');
+    if (!list) return;
+    if (document.getElementById('cola-lote-accion-wrap')) return;
+    var wrap = document.createElement('div');
+    wrap.id = 'cola-lote-accion-wrap';
+    wrap.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px;';
+    wrap.innerHTML =
+      '<button type="button" id="cola-btn-enviar-lote" style="flex:1;min-width:220px;padding:12px 16px;background:linear-gradient(135deg,var(--accent) 0%,#00b890 100%);border:none;border-radius:10px;color:#000;font-family:\'Barlow\',sans-serif;font-size:14px;font-weight:800;cursor:pointer;">🚀 Enviar pedidos en cola a Producción</button>';
+    wrap.querySelector('#cola-btn-enviar-lote').onclick = async function(){
+      if (typeof colaEnviarLote === 'function') { await colaEnviarLote(); return; }
+      if (typeof colaProcesarTodos === 'function') { await colaProcesarTodos(); return; }
+      var btnProd = list.querySelector('button[onclick*="Producci"], button[onclick*="producci"], button[onclick*="aprobarCola"], button[onclick*="enviarProduccion"]');
+      if (btnProd) { btnProd.click(); return; }
+      alert('Usa el botón PRODUCCIÓN de cada pedido o dime si quieres que enviemos todos los pedidos visibles en cola de una sola vez.');
+    };
+    list.parentNode.insertBefore(wrap, list);
+  }
+  var origCargarCola = window.cargarCola;
+  if (typeof origCargarCola === 'function'){
+    window.cargarCola = async function(){
+      var r = await origCargarCola.apply(this, arguments);
+      try { asegurarBotonLoteCola(); } catch(e){}
+      return r;
+    };
+  }
+  document.addEventListener('DOMContentLoaded', asegurarBotonLoteCola);
+  setTimeout(asegurarBotonLoteCola, 400);
+})();
+</script></body>
 </html>
