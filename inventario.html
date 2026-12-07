@@ -18410,37 +18410,32 @@ function prodBuscar(){
 })();
 </script>
 
+
 <script>
 (function(){
-  if (window._ikoaLogoLimpioV1) return;
-  window._ikoaLogoLimpioV1 = true;
+  if (window._ikoaLogoFinalV2) return;
+  window._ikoaLogoFinalV2 = true;
   window.prodLogoConf = window.prodLogoConf || new Set();
-
   var reLogo = /(logo\s*(pecho|espalda|manga)|estampado\s*logo)/i;
-  var enProceso = false;
 
-  function decorarLogosUnaVez(){
-    if (enProceso) return;
-    enProceso = true;
+  function pintarLogosSeguro(){
     try {
       var host = document.getElementById('prod-packs');
       if (!host) return;
-
       host.querySelectorAll('td, span, div, label, p').forEach(function(el){
-        if (el.dataset && el.dataset.logoColoreado === '1') return;
+        if (el.dataset && el.dataset.logoPintado === '1') return;
         if (el.children.length === 0 && reLogo.test(el.textContent || '')){
           el.style.color = '#dc2626';
           el.style.fontWeight = '800';
-          if (el.dataset) el.dataset.logoColoreado = '1';
+          if (el.dataset) el.dataset.logoPintado = '1';
         }
       });
-
       host.querySelectorAll('.pchk').forEach(function(chk){
         var k = chk.dataset.k;
         if (!k) return;
         var cont = chk.closest('tr') || chk.closest('.prod-item') || chk.closest('div');
         if (!cont || !reLogo.test(cont.textContent || '')) return;
-        var idBtn = 'btn-logo-conf-' + btoa(unescape(encodeURIComponent(k))).replace(/[^A-Za-z0-9]/g, '');
+        var idBtn = 'btn-logo-v2-' + btoa(unescape(encodeURIComponent(k))).replace(/[^A-Za-z0-9]/g, '');
         if (document.getElementById(idBtn)) return;
         var b = document.createElement('button');
         b.type = 'button';
@@ -18459,21 +18454,19 @@ function prodBuscar(){
         };
         if (chk.parentNode) chk.parentNode.insertBefore(b, chk.nextSibling);
       });
-    } finally {
-      enProceso = false;
-    }
+    } catch (e) {}
   }
 
   var origAbrir = window.abrirProduccionTablet;
-  if (typeof origAbrir === 'function' && !origAbrir._decoraLogoHook){
-    var envuelta = async function(){
+  if (typeof origAbrir === 'function' && !origAbrir._ikoaLogoV2Hook){
+    var env = async function(){
       var r = await origAbrir.apply(this, arguments);
-      setTimeout(decorarLogosUnaVez, 120);
-      setTimeout(decorarLogosUnaVez, 500);
+      setTimeout(pintarLogosSeguro, 200);
+      setTimeout(pintarLogosSeguro, 700);
       return r;
     };
-    envuelta._decoraLogoHook = true;
-    window.abrirProduccionTablet = envuelta;
+    env._ikoaLogoV2Hook = true;
+    window.abrirProduccionTablet = env;
   }
 })();
 </script></body>
