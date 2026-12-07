@@ -10379,6 +10379,9 @@ async function prodGuardar(completo,reabrir){
   var html='', css='';
   for(var k=0;k<g.packs.length;k++){
     var pk=g.packs[k], parte='';
+    try {
+
+    var pk=g.packs[k], parte='';
     if(codDisenoNuevo(pk)){
       try{
         var pks=await codConstruirPacks([pk],extras,k);
@@ -10387,6 +10390,13 @@ async function prodGuardar(completo,reabrir){
       }catch(e){ parte='<div style="background:#fee;border:1px solid #c00;color:#900;padding:8px 10px;font-size:12px;margin:8px 0">⚠️ Pack '+(k+1)+': no se pudo dibujar el mockup ('+esc(e.message)+'). Se muestra el detalle en texto.</div>'+prodPackTexto(pk,k,g.packs.length); }
     }else parte=prodPackTexto(pk,k,g.packs.length);
     html+=parte; host.innerHTML='<style>'+css+estilo.slice(7,-8)+'</style><div class="cp">'+html+'</div>'; prodAplicarChecks();
+  
+    } catch(errPack) {
+      parte='<div style="background:#fff4e5;border:1px solid #d97706;color:#92400e;padding:8px 10px;border-radius:8px;font-size:12px;margin:8px 0">⚠️ Pack '+(k+1)+' ('+esc((pk&&(pk.codigoS||pk.nombre))||'')+'): '+esc((errPack&&errPack.message)||String(errPack))+'</div>'+(typeof prodPackTexto==='function'?prodPackTexto(pk,k,g.packs.length):'');
+      html+=parte;
+      host.innerHTML='<style>'+css+estilo.slice(7,-8)+'</style><div class="cp">'+html+'</div>';
+      if (typeof prodAplicarChecks==='function') prodAplicarChecks();
+    }
   }
   prodVistaCache[cod]='<style>'+css+estilo.slice(7,-8)+'</style><div class="cp">'+html+'</div>';
 }
