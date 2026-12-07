@@ -18469,5 +18469,24 @@ function prodBuscar(){
     window.abrirProduccionTablet = env;
   }
 })();
+</script>
+<script>
+(function(){
+  if (typeof window.prodAplicarChecks === 'function' && !window.prodAplicarChecks._sinRecursion){
+    var _origAplicar = window.prodAplicarChecks;
+    var _profundidad = 0;
+    var _envueltaAplicar = function(){
+      if (_profundidad > 0) return;
+      _profundidad++;
+      try {
+        return _origAplicar.apply(this, arguments);
+      } finally {
+        _profundidad = 0;
+      }
+    };
+    _envueltaAplicar._sinRecursion = true;
+    window.prodAplicarChecks = _envueltaAplicar;
+  }
+})();
 </script></body>
 </html>
