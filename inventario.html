@@ -9691,8 +9691,6 @@ function costuraEnt(v){ if(!v) return null; if(typeof v==='string') return {c:v}
 function costuraAhora(){ var d=new Date(),z=function(n){return ('0'+n).slice(-2)}; return z(d.getDate())+'/'+z(d.getMonth()+1)+' '+z(d.getHours())+':'+z(d.getMinutes()); }
 function costuraEstado(e){ return e.pag?'pag':(e.est==='ok'?'ok':(e.est==='rep'?'rep':'taller')); }
 function prodInfoPieza(g,key){ var r={t:'',m:''}; prodPrefijos(g&&g.packs); (g&&g.packs||[]).forEach(function(p,k){ prodKeysPack(p,k).forEach(function(x){ if(x.key===key){ r.t=x.txt; r.m=((p.pack||'')+' '+(p.modelo||'')).trim(); } }); }); return r; }
-var prodLogoConf = new Set();
-
 function prodResaltarLogos(host){
   if (!host) return;
   var reLogo = /(logo\s*(pecho|espalda|manga)|estampado\s*logo)/i;
@@ -18398,6 +18396,58 @@ function prodBuscar(){
   }
   document.addEventListener('DOMContentLoaded', function(){
     try { if (typeof colaBarraLote === 'function') colaBarraLote(); } catch(e){}
+  });
+})();
+</script>
+<script>
+(function(){
+  if (window._ikoaLogoSeguroInstalado) return;
+  window._ikoaLogoSeguroInstalado = true;
+  window.prodLogoConf = window.prodLogoConf || new Set();
+
+  var reLogo = /(logo\s*(pecho|espalda|manga)|estampado\s*logo)/i;
+
+  function aplicarEstilosLogo(){
+    try {
+      var host = document.getElementById('prod-packs') || document.getElementById('prod-overlay');
+      if (!host) return;
+      host.querySelectorAll('td, span, div, label, p').forEach(function(el){
+        if (el.children.length === 0 && reLogo.test(el.textContent || '')){
+          el.style.color = '#dc2626';
+          el.style.fontWeight = '800';
+        }
+      });
+      host.querySelectorAll('.pchk').forEach(function(chk){
+        var k = chk.dataset.k;
+        if (!k) return;
+        var cont = chk.closest('tr') || chk.closest('.prod-item') || chk.closest('div');
+        if (!cont || !reLogo.test(cont.textContent || '')) return;
+        var idBtn = 'btn-logo-conf-' + btoa(unescape(encodeURIComponent(k))).replace(/=/g, '');
+        if (document.getElementById(idBtn)) return;
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.id = idBtn;
+        var activo = window.prodLogoConf.has(k);
+        b.textContent = activo ? '🔴 Logo colocado ✔' : '🔴 Confirmar logo';
+        b.style.cssText = 'margin-left:6px;padding:4px 8px;border-radius:6px;border:1px solid #dc2626;cursor:pointer;font-size:11px;font-weight:700;background:' + (activo ? '#dc2626' : '#fff5f5') + ';color:' + (activo ? '#fff' : '#dc2626') + ';';
+        b.onclick = function(ev){
+          ev.stopPropagation();
+          if (window.prodLogoConf.has(k)) window.prodLogoConf.delete(k);
+          else window.prodLogoConf.add(k);
+          var okNow = window.prodLogoConf.has(k);
+          b.textContent = okNow ? '🔴 Logo colocado ✔' : '🔴 Confirmar logo';
+          b.style.background = okNow ? '#dc2626' : '#fff5f5';
+          b.style.color = okNow ? '#fff' : '#dc2626';
+        };
+        chk.parentNode.insertBefore(b, chk.nextSibling);
+      });
+    } catch (e) {}
+  }
+
+  var obs = new MutationObserver(function(){ aplicarEstilosLogo(); });
+  document.addEventListener('DOMContentLoaded', function(){
+    obs.observe(document.body, { childList: true, subtree: true });
+    aplicarEstilosLogo();
   });
 })();
 </script></body>
