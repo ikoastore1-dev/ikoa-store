@@ -978,7 +978,7 @@ function cerrarModalColores(ok){
 
 function sonColoresSimilares(a,b){
   if(!a||!b) return false;
-  const norm=s=>s.toLowerCase().trim().replace(/\s+/g,' ');
+  const norm=s=>{const n=s.toLowerCase().trim().replace(/\s+/g,' ');return /^amarillo(?:bebe|bb)$/.test(n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,''))?'amarillo bebe':n;};
   return norm(a)===norm(b);
 }
 
@@ -2927,12 +2927,12 @@ body{padding-top:44px}
   });
 
   // Combinador tela + vinil · los colores salen de la base de datos (hoja COLORES.COMFY)
-  var TELA_SW={"blanco": "var(--fabric-blanco)", "negro": "var(--fabric-negro)", "azul-rey": "var(--fabric-azul-rey)", "azul-marino": "var(--fabric-azul-marino)", "menta": "var(--fabric-menta)", "azul-bb": "var(--fabric-azul-bebe)", "beige": "var(--fabric-beige)", "gris": "var(--fabric-gris)", "rojo": "var(--fabric-rojo)", "rosa-bb": "var(--fabric-rosa-bebe)", "rosa-vieja": "var(--fabric-rosa-vieja)", "verde-militar": "var(--fabric-verde-militar)", "naranja-neon": "var(--fabric-naranja-neon)", "lila": "var(--fabric-lila)", "morado": "var(--fabric-morado)", "marron": "var(--fabric-marron)"}, TELA_ST={"negro": "oklch(0.26 0.012 70)", "azul-rey": "oklch(0.55 0.26 255)", "azul-marino": "oklch(0.30 0.075 270)", "marron": "oklch(0.40 0.045 45)"}, VIN_VAR={"blanco": "blanco", "negro": "negro", "azul-rey": "azul-rey", "azul-marino": "azul-marino", "turquesa": "turquesa", "beige": "beige", "verde-neon": "verde-neon", "amarillo-neon": "amarillo-neon", "amarillo-cat": "amarillo-cat", "rojo": "rojo", "coral-neon": "coral-neon", "vino-tinto": "vino-tinto", "fucsia": "fucsia", "lila": "lila", "morado": "morado", "azul-indigo": "azul-indigo", "gris": "gris", "naranja": "naranja", "dorado": "dorado", "plateado": "plateado", "amarillo": "amarillo", "rosa": "rosado", "verde": "verde"}, NUM={"blanco": 1, "negro": 2, "azul-rey": 3, "azul-marino": 4, "menta": 5, "azul-bb": 6, "beige": 7, "gris": 8, "rojo": 12, "rosa-bb": 15, "rosa-vieja": 16, "verde-militar": 17, "naranja-neon": 19, "lila": 20, "marron": 21, "amarillo-bb": 9, "amarillo-neon": 10, "naranja": 11, "vino-tinto": 13, "fucsia": 14, "morado": 18};
+  var TELA_SW={"blanco": "var(--fabric-blanco)", "negro": "var(--fabric-negro)", "azul-rey": "var(--fabric-azul-rey)", "azul-marino": "var(--fabric-azul-marino)", "menta": "var(--fabric-menta)", "azul-bb": "var(--fabric-azul-bebe)", "beige": "var(--fabric-beige)", "gris": "var(--fabric-gris)", "amarillo-bb": "#fdfac4", "rojo": "var(--fabric-rojo)", "rosa-bb": "var(--fabric-rosa-bebe)", "rosa-vieja": "var(--fabric-rosa-vieja)", "verde-militar": "var(--fabric-verde-militar)", "naranja-neon": "var(--fabric-naranja-neon)", "lila": "var(--fabric-lila)", "morado": "var(--fabric-morado)", "marron": "var(--fabric-marron)"}, TELA_ST={"negro": "oklch(0.26 0.012 70)", "azul-rey": "oklch(0.55 0.26 255)", "azul-marino": "oklch(0.30 0.075 270)", "marron": "oklch(0.40 0.045 45)"}, VIN_VAR={"blanco": "blanco", "negro": "negro", "azul-rey": "azul-rey", "azul-marino": "azul-marino", "turquesa": "turquesa", "beige": "beige", "verde-neon": "verde-neon", "amarillo-neon": "amarillo-neon", "amarillo-cat": "amarillo-cat", "rojo": "rojo", "coral-neon": "coral-neon", "vino-tinto": "vino-tinto", "fucsia": "fucsia", "lila": "lila", "morado": "morado", "azul-indigo": "azul-indigo", "gris": "gris", "naranja": "naranja", "dorado": "dorado", "plateado": "plateado", "amarillo": "amarillo", "rosa": "rosado", "verde": "verde"}, NUM={"blanco": 1, "negro": 2, "azul-rey": 3, "azul-marino": 4, "menta": 5, "azul-bb": 6, "beige": 7, "gris": 8, "rojo": 12, "rosa-bb": 15, "rosa-vieja": 16, "verde-militar": 17, "naranja-neon": 19, "lila": 20, "marron": 21, "amarillo-bb": 9, "amarillo-neon": 10, "naranja": 11, "vino-tinto": 13, "fucsia": 14, "morado": 18};
   var HOJA='COLORES.COMFY', URL_GS='https://script.google.com/macros/s/AKfycbw39K95bn14-yZcvd8kXuKnyD2BAqLjOg6rFNIBkuZRHQP7z_s1FFOV3P2EOyNtqz9ikw/exec', LAZY=true;
   var NEUTRO_T='oklch(.93 0 0)', NEUTRO_V='oklch(.72 0 0)';
   var cb=document.getElementById('ikoa-combiner'), TELAS=[], VINILES=[], st={t:-1,v:-1}, cargado=false, iniciado=false;
   var wt=document.getElementById('cb-telas'), wv=document.getElementById('cb-viniles');
-  function canon(s){return s.replace(/-bebe(?=-|$)/g,'-bb').replace(/^(rosado|rosada)(?=-|$)/,'rosa').replace(/^rosa-viejo$/,'rosa-vieja').replace(/^vinotinto$/,'vino-tinto').replace(/^amarillo-cat[a-z]*$/,'amarillo-cat')}
+  function canon(s){if(/^amarillo-?(?:bebe|bb|b-b)$/.test(s))return 'amarillo-bb';return s.replace(/-bebe(?=-|$)/g,'-bb').replace(/^(rosado|rosada)(?=-|$)/,'rosa').replace(/^rosa-viejo$/,'rosa-vieja').replace(/^vinotinto$/,'vino-tinto').replace(/^amarillo-cat[a-z]*$/,'amarillo-cat')}
   function slug(n){return canon(String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''))}
   function tonoSw(s){return TELA_SW[s]||null}
   function tonoSt(s){return TELA_ST[s]||TELA_SW[s]||null}
@@ -3113,10 +3113,10 @@ window.__codigosFijos={"AlphaGris": 1, "AlphaGrisDress": 1, "AlphaGrisCortavient
 var grupo='comfy';
 var ALIAS_TELA={'rosado bebe':'rosa bebe','rosada bebe':'rosa bebe','rosa viejo':'rosa vieja'};
 var ALIAS_VINIL={'amarillo caterpillar':'amarillo cat'};
-var TELAS={blanco:'var(--fabric-blanco)',negro:'var(--fabric-negro)','azul rey':'var(--fabric-azul-rey)','azul marino':'var(--fabric-azul-marino)',menta:'var(--fabric-menta)','azul bebe':'var(--fabric-azul-bebe)',beige:'var(--fabric-beige)',gris:'var(--fabric-gris)',rojo:'var(--fabric-rojo)','rosa bebe':'var(--fabric-rosa-bebe)','rosa vieja':'var(--fabric-rosa-vieja)','verde militar':'var(--fabric-verde-militar)','naranja neon':'var(--fabric-naranja-neon)',lila:'var(--fabric-lila)',morado:'var(--fabric-morado)',marron:'var(--fabric-marron)','amarillo neon':'#e8fe05','vino tinto':'oklch(0.36 0.12 25)'};
+var TELAS={blanco:'var(--fabric-blanco)',negro:'var(--fabric-negro)','azul rey':'var(--fabric-azul-rey)','azul marino':'var(--fabric-azul-marino)',menta:'var(--fabric-menta)','azul bebe':'var(--fabric-azul-bebe)',beige:'var(--fabric-beige)',gris:'var(--fabric-gris)','amarillo bebe':'#fdfac4',rojo:'var(--fabric-rojo)','rosa bebe':'var(--fabric-rosa-bebe)','rosa vieja':'var(--fabric-rosa-vieja)','verde militar':'var(--fabric-verde-militar)','naranja neon':'var(--fabric-naranja-neon)',lila:'var(--fabric-lila)',morado:'var(--fabric-morado)',marron:'var(--fabric-marron)','amarillo neon':'#e8fe05','vino tinto':'oklch(0.36 0.12 25)'};
 var RENDER={negro:'oklch(0.26 0.012 70)','azul rey':'oklch(0.55 0.26 255)','azul marino':'oklch(0.30 0.075 270)',marron:'oklch(0.40 0.045 45)'};
 var VINILES=['blanco','negro','azul rey','azul marino','turquesa','beige','verde neon','amarillo neon','amarillo cat','rojo','coral neon','vino tinto','fucsia','lila','morado','azul indigo','gris','naranja','dorado','plateado','amarillo','rosado','verde'];
-function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ');}
+function norm(s){var k=String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ');return /^amarillo(?:bebe|bb)$/.test(k.replace(/[^a-z0-9]/g,''))?'amarillo bebe':k;}
 function tonoTela(n,prenda){var k=norm(n);k=ALIAS_TELA[k]||k;if(!TELAS[k])return 'var(--muted)';return (prenda&&RENDER[k])?RENDER[k]:TELAS[k];}
 function tonoVinil(n){var k=ALIAS_VINIL[norm(n)]||norm(n);return VINILES.indexOf(k)<0?'var(--muted)':'var(--vinyl-'+k.replace(/ /g,'-')+')';}
 function buscar(lista,d){for(var i=0;i<lista.length;i++){if(norm(lista[i])===norm(d))return lista[i];}return lista[0]||d;}
@@ -3327,7 +3327,7 @@ if(p){['focusin','input'].forEach(function(ev){p.addEventListener(ev,pedir);});}
 <script id="ikoa-you-bridge">(function(){
 "use strict";
 var cfgYou=null, frame=null, capa=null, yaYou=false;
-function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ');}
+function norm(s){var k=String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ');return /^amarillo(?:bebe|bb)$/.test(k.replace(/[^a-z0-9]/g,''))?'amarillo bebe':k;}
 var ALIAS={'vino tinto':['vinotinto'],'vinotinto':['vino tinto'],'rosa bebe':['rosado bebe','rosada bebe'],'rosado bebe':['rosa bebe'],'amarillo cat':['amarillo caterpillar'],'verde neon':['verde neon'],'azul bebe':['azul bb']};
 function nombreDe(b){var m=(b.getAttribute('onclick')||'').match(/'([^']*)'\s*\)\s*$/);return m?m[1]:b.textContent.trim();}
 function resolver(id,n){
@@ -3781,7 +3781,7 @@ if(typeof _p45==='function')window.intentarPaso45=async function(){
   var NEUTRO_T='oklch(.93 0 0)', NEUTRO_V='oklch(.72 0 0)';
   var cb=document.getElementById('ikoa-combiner'), TELAS=[], VINILES=[], st={t:-1,v:-1}, cargado=false, iniciado=false;
   var wt=document.getElementById('cb-telas'), wv=document.getElementById('cb-viniles');
-  function canon(s){return s.replace(/-bebe(?=-|$)/g,'-bb').replace(/^(rosado|rosada)(?=-|$)/,'rosa').replace(/^rosa-viejo$/,'rosa-vieja').replace(/^vinotinto$/,'vino-tinto').replace(/^amarillo-cat[a-z]*$/,'amarillo-cat')}
+  function canon(s){if(/^amarillo-?(?:bebe|bb|b-b)$/.test(s))return 'amarillo-bb';return s.replace(/-bebe(?=-|$)/g,'-bb').replace(/^(rosado|rosada)(?=-|$)/,'rosa').replace(/^rosa-viejo$/,'rosa-vieja').replace(/^vinotinto$/,'vino-tinto').replace(/^amarillo-cat[a-z]*$/,'amarillo-cat')}
   function slug(n){return canon(String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''))}
   function tonoSw(s){return TELA_SW[s]||null}
   function tonoSt(s){return TELA_ST[s]||TELA_SW[s]||null}
