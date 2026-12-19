@@ -202,9 +202,9 @@ function precioUI(){
 window.preciosDeHoja=function(){return DE_HOJA};
 // ── Colores de tela y vinil: salen de la hoja de la base de la prenda (COLORES.COMFY o COLORES.LICRA) ──
 var HOJA_COLORES=ISL?'COLORES.LICRA':'COLORES.COMFY', COLORES_OK=false;
-function kc(s){var k=String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');return ({rosadobebe:'rosabebe',rosadabebe:'rosabebe',amarillocaterpillar:'amarillocat',azulbb:'azulbebe'})[k]||k}
+function kc(s){var k=String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');return ({rosadobebe:'rosabebe',rosadabebe:'rosabebe',amarillocaterpillar:'amarillocat',azulbb:'azulbebe',amarillobb:'amarillobebe'})[k]||k}
 function tc(s){s=String(s||'').trim().toLowerCase();return s.replace(/(^|\s)(\S)/g,function(m,a,b){return a+b.toUpperCase()})}
-var EXTRA_TELA={amarilloneon:'#e8fe05',morado:'#8952fb'}, EXTRA_VIN={naranja:'oklch(0.6924 0.1812 46.2)',dorado:'oklch(0.7274 0.1261 86.9)'};   // colores de la hoja que la paleta del diseñador no traía (mismos tonos que la app)
+var EXTRA_TELA={amarillobebe:'#fdfac4',amarilloneon:'#e8fe05',morado:'#8952fb'}, EXTRA_VIN={naranja:'oklch(0.6924 0.1812 46.2)',dorado:'oklch(0.7274 0.1261 86.9)'};   // colores de la hoja que la paleta del diseñador no traía (mismos tonos que la app)
 window.setColores=function(telasDB,vinDB){
   function armar(paleta,dbLista,extra,otraPaleta){
     var res=[],usados={};
