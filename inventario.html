@@ -3656,11 +3656,13 @@ async function cargarColaFacturacion(){
       const codigosGrupo=packs.map(pk=>String(pk[0]||'').trim()).filter(Boolean);
       html+=`
         <div style="display:flex;gap:8px;margin-bottom:8px;">
-          <button onclick='abrirModalModificarFactura(${JSON.stringify(base)}, ${JSON.stringify(r)})' style="flex:1;padding:11px;background:transparent;border:1.5px solid var(--warn);border-radius:8px;color:var(--warn);font-size:13px;font-weight:700;cursor:pointer;">✏️ Modificar</button>
+          <button type="button" data-factura-action="modificar" style="flex:1;padding:11px;background:transparent;border:1.5px solid var(--warn);border-radius:8px;color:var(--warn);font-size:13px;font-weight:700;cursor:pointer;">✏️ Modificar</button>
           <button onclick='confirmarAnularFactura(${JSON.stringify(codigosGrupo)})' style="flex:1;padding:11px;background:transparent;border:1.5px solid var(--danger);border-radius:8px;color:var(--danger);font-size:13px;font-weight:700;cursor:pointer;">✕ Anular</button>
         </div>
         <button onclick='confirmarProcesarFactura(${JSON.stringify(codigosGrupo)})' style="width:100%;padding:13px;background:linear-gradient(135deg,var(--accent),#00b890);border:none;border-radius:10px;color:#000;font-size:14px;font-weight:700;cursor:pointer;">✓ Marcar como Facturado (${codigosGrupo.length} pack${codigosGrupo.length>1?'s':''})</button>`;
       card.innerHTML=html;
+      const btnModificarFactura=card.querySelector('[data-factura-action="modificar"]');
+      if(btnModificarFactura) btnModificarFactura.addEventListener('click',()=>abrirModalModificarFactura(base,r));
       list.appendChild(card);
     });
   }catch(e){
@@ -8149,6 +8151,7 @@ async function cargarSolicitudes(filtro){
       const v=i=>String(r[i]||'').trim();
       const card=document.createElement('div');
       card.style.cssText='background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px;animation:slideUp .3s ease;';
+      let datosModalPendiente=null;
       let html=`
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
           <div>
@@ -8226,16 +8229,27 @@ async function cargarSolicitudes(filtro){
               style="padding:8px 14px;background:#1a1a10;border:1.5px solid var(--warn);border-radius:8px;color:var(--warn);font-size:13px;font-weight:700;cursor:pointer;">💾</button>
           </div>
         </div>`;
+        // No insertar datos del pedido en atributos onclick: un apóstrofo invalida el HTML.
+        datosModalPendiente={nombre:v(7),cedula:v(9),correo:v(8),celular:v(10),fecha:v(4),codigos:allCodigos,codigo:base,pago_moneda:pagoMoneda,pago_monto:pagoMonto,pago_ref:pagoRef,modelo:v(11),manga:packs[0]?String(packs[0][12]||''):'',capucha:packs[0]?String(packs[0][13]||''):'',pack:packs[0]?String(packs[0][14]||''):'',tela:packs[0]?String(packs[0][15]||''):'',vinil:packs[0]?String(packs[0][16]||''):'',piezas:packs[0]?String(packs[0][17]||''):'',agencia:v(18)};
         html+=`<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px;">
           <button onclick='editarTodoAbrir("pend_${base}")'
             style="padding:10px;background:var(--surface2);border:1.5px solid var(--accent2);border-radius:10px;color:var(--accent2);font-family:'Barlow',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">✏️ EDITAR</button>
-          <button onclick='abrirModalAprobacion(${JSON.stringify({nombre:v(7),cedula:v(9),correo:v(8),celular:v(10),fecha:v(4),codigos:allCodigos,codigo:base,pago_moneda:pagoMoneda,pago_monto:pagoMonto,pago_ref:pagoRef,modelo:v(11),manga:packs[0]?String(packs[0][12]||''):'',capucha:packs[0]?String(packs[0][13]||''):'',pack:packs[0]?String(packs[0][14]||''):'',tela:packs[0]?String(packs[0][15]||''):'',vinil:packs[0]?String(packs[0][16]||''):'',piezas:packs[0]?String(packs[0][17]||''):'',agencia:v(18)})})'
+          <button type="button" data-pend-action="aprobar"
             style="padding:10px;background:linear-gradient(135deg,var(--accent) 0%,#00b890 100%);border:none;border-radius:10px;color:#000;font-family:'Barlow',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">✅ APROBAR</button>
-          <button onclick='abrirModalReprobar(${JSON.stringify({nombre:v(7),cedula:v(9),correo:v(8),fecha:v(4),codigos:allCodigos,codigo:base})})'
+          <button type="button" data-pend-action="reprobar"
             style="padding:10px;background:transparent;border:2px solid var(--danger);border-radius:10px;color:var(--danger);font-family:'Barlow',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">✗ REPROBAR</button>
         </div>`;
       }
       card.innerHTML=html;
+      if(datosModalPendiente){
+        const btnAprobar=card.querySelector('[data-pend-action="aprobar"]');
+        const btnReprobar=card.querySelector('[data-pend-action="reprobar"]');
+        if(btnAprobar) btnAprobar.addEventListener('click',()=>abrirModalAprobacion(datosModalPendiente));
+        if(btnReprobar) btnReprobar.addEventListener('click',()=>{
+          const {nombre,cedula,correo,fecha,codigos,codigo}=datosModalPendiente;
+          abrirModalReprobar({nombre,cedula,correo,fecha,codigos,codigo});
+        });
+      }
       listEl.appendChild(card);
     });
   }catch(e){
