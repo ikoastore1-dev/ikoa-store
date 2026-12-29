@@ -9366,12 +9366,12 @@ function scriptPOSTjson(params, timeoutMs){
     .then(async r => {
       if (timer) clearTimeout(timer);
       const txt = await r.text();
-      try { return JSON.parse(txt); }
-      catch (e) { return { ok: false, error: 'Respuesta no JSON del servidor: ' + txt.slice(0, 120) }; }
+      try { const data=JSON.parse(txt); if(params.action==='leerProdAvance') window.prodStockValido=data&&data.ok?(data.stockValido===false?false:(data.stockValido===true?true:null)):false; return data; }
+      catch (e) { if(params.action==='leerProdAvance')window.prodStockValido=false; return { ok: false, error: 'Respuesta no JSON del servidor: ' + txt.slice(0, 120) }; }
     })
     .catch(err => {
       if (timer) clearTimeout(timer);
-      return { ok: false, error: (err && err.name === 'AbortError') ? 'Tiempo de espera agotado (timeout)' : ('Error de red: ' + (err && err.message || '')) };
+      if(params.action==='leerProdAvance')window.prodStockValido=false; return { ok: false, error: (err && err.name === 'AbortError') ? 'Tiempo de espera agotado (timeout)' : ('Error de red: ' + (err && err.message || '')) };
     });
   prodResaltarLogos(typeof host !== 'undefined' ? host : document.getElementById('prod-packs'));
 }
@@ -9775,9 +9775,10 @@ function prodPintarCostura(host){
     var todosVin=ks.every(function(k){return prodVinil.has(k)});
     b(todosVin?'🎨 Quitar vinil a todas':'🎨 Vinil listo en todas','#7c3aed',function(){ ks.forEach(function(k){ if(todosVin) prodVinil.delete(k); else prodVinil.add(k); }); ref(); });
     var libres=ks.filter(function(k){return !costuraEnt(prodCostura[k])});
-    if(libres.length){ lab('· ENVIAR '+libres.length+' SIN ASIGNAR A:'); (window.COSTURERAS||[]).forEach(function(n){ b('🧵 '+n,costuraColor(n),function(){ var ahora=costuraAhora(); libres.forEach(function(k){ var inf=prodInfoPieza(g,k); prodCostura[k]={c:n,env:ahora,t:inf.t,m:inf.m}; }); ref(); }); }); }
+    if(window.prodStockValido===false)lab('⚠ Inventario sin verificar: costura pausada');
+    if(libres.length&&window.prodStockValido!==false){ lab('· ENVIAR '+libres.length+' SIN ASIGNAR A:'); (window.COSTURERAS||[]).forEach(function(n){ b('🧵 '+n,costuraColor(n),function(){ var ahora=costuraAhora(); libres.forEach(function(k){ var inf=prodInfoPieza(g,k); prodCostura[k]={c:n,env:ahora,t:inf.t,m:inf.m}; }); ref(); }); }); }
     var enc=ks.filter(function(k){ var e=costuraEnt(prodCostura[k]); return e&&!e.est&&!e.pag; });
-    if(enc.length) b('📥 Recibir OK las '+enc.length+' enviadas','#059669',function(){ var ahora=costuraAhora(); enc.forEach(function(k){ var e=costuraEnt(prodCostura[k]); e.est='ok'; e.rec=ahora; prodCostura[k]=e; }); ref(); });
+    if(enc.length&&window.prodStockValido!==false) b('📥 Recibir OK las '+enc.length+' enviadas','#059669',function(){ var ahora=costuraAhora(); enc.forEach(function(k){ var e=costuraEnt(prodCostura[k]); e.est='ok'; e.rec=ahora; prodCostura[k]=e; }); ref(); });
     host.parentNode.insertBefore(bar,host);
   })();
   var subOn={}; if(g){ prodPrefijos(g.packs); g.packs.forEach(function(p,k0){ subOn[subPackKey(p,k0)]=subPackOn(prodSubSt,p,k0); }); }
@@ -9817,7 +9818,8 @@ function prodPintarCostura(host){
     }
     var d=document.createElement('span'); d.style.cssText='width:1px;height:16px;background:#d4d4d8;margin:0 4px;'; box.appendChild(d);
     lab('COSTURA');
-    if(e&&e.desdeStock){ var stk=document.createElement('span'); stk.style.cssText='font-size:11px;font-weight:800;color:#047857;background:#d1fae5;border-radius:7px;padding:3px 9px;'; stk.textContent='📦 Extraída de inventario'+(e.ref?' · '+e.ref:'')+(e.conflictoHistorico?' · Revisar conflicto histórico':''); box.appendChild(stk); }
+    if(window.prodStockValido===false){ var warn=document.createElement('span'); warn.textContent='⚠ Inventario sin validar. Recarga antes de gestionar costura.'; warn.style.cssText='font-size:11px;font-weight:800;color:#b45309;'; box.appendChild(warn); }
+    else if(e&&e.desdeStock){ var stk=document.createElement('span'); stk.style.cssText='font-size:11px;font-weight:800;color:#047857;background:#d1fae5;border-radius:7px;padding:3px 9px;'; stk.textContent='📦 Extraída de inventario'+(e.ref?' · '+e.ref:'')+(e.conflictoHistorico?' · Revisar conflicto histórico':''); box.appendChild(stk); }
     else if(e&&e.pag){
       var s=document.createElement('span'); s.style.cssText='font-size:11px;font-weight:700;color:#555;background:#e5e7eb;border-radius:7px;padding:3px 9px;';
       s.textContent='💰 Pagado · '+e.c+' · '+e.pag; box.appendChild(s);
@@ -9869,7 +9871,8 @@ async function costurasAbrirPanel(){
   var o=document.getElementById('cstr-panel'); if(o) o.remove();
   o=document.createElement('div'); o.id='cstr-panel'; o.style.cssText='position:fixed;inset:0;z-index:10000;background:#f4f4f4;overflow:auto;color:#111;font-family:Barlow,Arial,sans-serif';
   o.innerHTML='<div style="padding:30px;font-size:15px">⏳ Cargando costureras...</div>'; document.body.appendChild(o);
-  try{ var a=await scriptPOSTjson({action:'leerProdAvance'},20000); window.prodAvance=(a&&a.avance)||{}; }catch(e){}
+  try{ var a=await scriptPOSTjson({action:'leerProdAvance'},20000); window.prodAvance=(a&&a.avance)||{}; }catch(e){window.prodStockValido=false;}
+  if(window.prodStockValido===false){o.innerHTML='<div style="padding:30px;font-size:15px;color:#92400e;">⚠ No se pudo validar el inventario. Los pagos de costura están pausados para evitar duplicados.<div style="display:flex;gap:10px;margin-top:18px;"><button onclick="document.getElementById(\'cstr-panel\').remove()">Cerrar</button><button onclick="costurasAbrirPanel()">Reintentar</button></div></div>';return;}
   try{ var c=await scriptGETjson({action:'leerCortesCostura'},20000); CSTR.cortes=(c&&c.cortes)||[]; }catch(e){ CSTR.cortes=[]; }
   await costurasCargar(true); costurasPintarPanel();
 }
