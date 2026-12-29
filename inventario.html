@@ -11108,7 +11108,7 @@ function prodTab(t){
 }
 
 /* Inventario de fabricación/tienda. Ningún saldo ni credencial se almacena en el cliente. */
-var INV={items:[],permisos:{},catalogo:{},loaded:false,view:'consulta',request:0,countKey:null,countPayload:null};
+var INV={items:[],permisos:{},catalogo:{},loaded:false,tiendaConteada:false,view:'consulta',request:0,countKey:null,countPayload:null};
 function invEl(id){return document.getElementById(id);}
 function invNorm(x){return String(x==null?'':x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();}
 function invNode(tag,text,cls){var n=document.createElement(tag);if(text!=null)n.textContent=String(text);if(cls)n.className=cls;return n;}
@@ -11120,7 +11120,7 @@ async function invCargar(){
   var run=++INV.request;
   invMsg('Consultando disponibilidad actual…');invEl('inv-lista').textContent='';invEl('inv-totales').textContent='';invEl('inv-fecha').textContent='';INV.loaded=false;
   try{var r=await scriptPOSTjson({action:'listarStockInventario'},25000);if(run!==INV.request)return;if(!r||!r.ok||!Array.isArray(r.items)||!r.items.every(invItemValid))throw Error((r&&r.error)||'El servidor no devolvió existencias válidas.');
-    INV.items=r.items;INV.catalogo=r.catalogo||{};INV.permisos=r.permisos||{};INV.loaded=true;
+    INV.items=r.items;INV.catalogo=r.catalogo||{};INV.permisos=r.permisos||{};INV.tiendaConteada=r.tiendaConteada===true||INV.items.some(function(x){return invNorm(x.deposito)==='tienda maracay'&&Number(x.disponible)>0;});INV.loaded=true;
     invEl('inv-fecha').textContent=r.fecha?'Actualizado: '+r.fecha:'Consulta actual del servidor';
     invEl('inv-conteo-btn').style.display=INV.permisos.conteoTienda?'':'none';
     invSetOptions('inv-deposito',INV.items.map(function(x){return x.deposito}).concat(['Taller','Tienda Maracay']),'Todos');
@@ -11132,13 +11132,13 @@ async function invCargar(){
 }
 function invRender(){if(!INV.loaded)return;
   var totals=invEl('inv-totales');totals.textContent='';
-  ['Taller','Tienda Maracay'].forEach(function(dep){var count=INV.items.filter(function(x){return invNorm(x.deposito)===invNorm(dep)}).reduce(function(n,x){return n+Number(x.disponible)},0);var card=invNode('div',null,'inv-card');card.appendChild(invNode('div',dep));card.appendChild(invNode('div',count+' disponibles','inv-number'));totals.appendChild(card);});
+  ['Taller','Tienda Maracay'].forEach(function(dep){var count=INV.items.filter(function(x){return invNorm(x.deposito)===invNorm(dep)}).reduce(function(n,x){return n+Number(x.disponible)},0);var card=invNode('div',null,'inv-card');card.appendChild(invNode('div',dep));card.appendChild(invNode('div',dep==='Tienda Maracay'&&!INV.tiendaConteada?'Conteo pendiente':count+' disponibles','inv-number'));totals.appendChild(card);});
   var dep=invEl('inv-deposito').value,modelo=invEl('inv-modelo').value,col=invEl('inv-color').value,q=invNorm(invEl('inv-busqueda').value),groups=new Map();
   INV.items.filter(function(x){return Number(x.disponible)>0&&(!dep||x.deposito===dep)&&(!modelo||x.modelo===modelo)&&(!col||x.color===col)&&(!q||invNorm(x.genero+' '+x.talla).includes(q));}).forEach(function(x){
     var key=JSON.stringify([x.deposito,x.modelo,x.presentacion,x.color,x.acabado||'',x.detalle||'']);var g=groups.get(key);if(!g){g={head:x,rows:new Map()};groups.set(key,g)}
     var id=JSON.stringify([x.genero,x.talla]);var qty=g.rows.get(id)||0;g.rows.set(id,qty+Number(x.disponible));
   });
-  var host=invEl('inv-lista');host.textContent='';if(!groups.size){host.appendChild(invNode('div','No hay prendas disponibles para estos filtros.'));return}
+  var host=invEl('inv-lista');host.textContent='';if(!groups.size){host.appendChild(invNode('div',dep==='Tienda Maracay'&&!INV.tiendaConteada?'Aún no hay un conteo de tienda registrado.':'No hay prendas disponibles para estos filtros.'));return}
   var order=['1','2','4','6','8','10','12','14','16','XS','S','M','L','XL','2XL','3XL','Única'];
   Array.from(groups.values()).sort(function(a,b){return [a.head.deposito,a.head.modelo,a.head.color,a.head.presentacion].join('|').localeCompare([b.head.deposito,b.head.modelo,b.head.color,b.head.presentacion].join('|'));}).forEach(function(g){
     var x=g.head,c=invNode('article',null,'inv-card'),h=invNode('div',x.modelo+' · '+x.color);h.style.cssText='font-weight:800;font-size:16px';c.appendChild(h);var sub=invNode('div',x.presentacion+' · '+x.deposito+(x.acabado?' · '+x.acabado:'')+(x.detalle?' · '+x.detalle:''));sub.style.cssText='color:var(--muted);font-size:12px;margin:5px 0 9px';c.appendChild(sub);
