@@ -5828,6 +5828,7 @@ async function cargarAprobacionesCashea(modo){
         ${facturaChk(packs[0][0])+cambioChk(packs[0][0],v(7),v(9))}${uniChip(packs[0][0],v(9),v(7),'Cashea')}
         ${(function(){window._etData=window._etData||{}; window._etData['cashea_'+base]={hoja:'APROBACIONES',rows:packs,recarga:'cargarAprobacionesCashea'}; return '<button type="button" onclick="editarTodoAbrir(\'cashea_'+base+'\')" style="width:100%;margin-top:8px;padding:10px;background:var(--surface2);border:1.5px solid var(--accent2);border-radius:10px;color:var(--accent2);font-family:\'Barlow\',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">✏️ EDITAR PEDIDO COMPLETO</button>';})()}
         ${ajusteBtn('cashea_'+base,'S',packs.map((pk,ix)=>({codigo:String(pk[0]||'').trim(),piezas:String(pk[17]||''),label:'Part '+(ix+1)})),'cargarAprobacionesCashea')}
+        ${invPrePanelHTML('pendiente',base)}
         <div style="margin-top:8px;margin-bottom:12px;">
           <div style="font-size:11px;color:var(--warn);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">⚡ Urgencia</div>
           <div style="display:flex;gap:6px;">
@@ -7021,6 +7022,7 @@ async function cargarCola(){
         html+=facturaChk(packs[0][0])+cambioChk(packs[0][0],v(7),v(9))+uniChip(packs[0][0],v(9),v(7),'Cola');
         window._etData=window._etData||{}; window._etData['cola_'+base]={hoja:'COLA.P',rows:packs,recarga:'cargarCola'};
         html+=ajusteBtn('cola_'+base,'C',packs.map((pk,ix)=>({codigo:String(pk[1]||'').trim(),piezas:String(pk[17]||''),label:'Part '+(ix+1)})),'cargarCola');
+        html+=invPrePanelHTML('cola',base);
         html+=`<div style="margin-top:8px;">
           <div style="font-size:11px;color:var(--warn);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">⚡ Urgencia</div>
           <div style="display:flex;gap:6px;">
@@ -8248,6 +8250,7 @@ async function cargarSolicitudes(filtro){
         html+=facturaChk(packs[0][0])+cambioChk(packs[0][0],v(7),v(9))+uniChip(packs[0][0],v(9),v(7),'Pendiente');
         window._etData=window._etData||{}; window._etData['pend_'+base]={hoja:'APROBACIONES',rows:packs,recarga:'cargarSolicitudes'};
         html+=ajusteBtn('pend_'+base,'S',packs.map((pk,ix)=>({codigo:String(pk[0]||'').trim(),piezas:String(pk[17]||''),label:'Part '+(ix+1)})),'cargarSolicitudes');
+        html+=invPrePanelHTML('pendiente',base);
         html+=`<div style="margin-top:8px;">
           <div style="font-size:11px;color:var(--warn);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">⚡ Urgencia</div>
           <div style="display:flex;gap:6px;">
@@ -11209,6 +11212,70 @@ async function invExtraerPieza(cod,x,b){
   }catch(e){alert('No se confirmó la extracción: '+e.message+'. Comprueba el estado antes de reintentar.');if(b.isConnected){b.disabled=false;b.textContent='Verificar extracción';b.onclick=function(){invSugerirPedido(cod)}};}
 }
 
+function invPrePanelHTML(modo,codigo){
+  if(!/^[SC]-\d+(?:\.\d+)*$/.test(String(codigo)))return '';
+  return '<div class="inv-pre-panel" style="background:var(--surface2);border:1.5px solid var(--accent);border-radius:10px;padding:10px;margin-top:8px"><button type="button" style="width:100%;padding:10px;background:transparent;border:1px solid var(--accent);border-radius:8px;color:var(--accent);font-size:13px;font-weight:800;cursor:pointer" onclick="invPreOpen(this,\''+modo+'\',\''+codigo+'\')">📦 '+(modo==='cola'?'Asignar stock al pedido':'Reservar desde stock')+'</button><div class="inv-pre-content" aria-live="polite"></div></div>';
+}
+async function invPreOpen(btn,modo,codigo){
+  var host=btn.parentElement.querySelector('.inv-pre-content');if(!host||btn.disabled)return;
+  btn.disabled=true;host.textContent='Consultando inventario por talla…';
+  try{
+    var r=await scriptPOSTjson({action:'sugerirReservaStock',modo:modo,codigo:codigo},30000);
+    if(!host.isConnected)return;
+    if(!r||!r.ok||!Array.isArray(r.items))throw Error((r&&r.error)||'No se pudo consultar la reserva.');
+    invPreRender(host,btn,modo,codigo,r);
+  }catch(e){if(host.isConnected)host.textContent='No se pudo consultar: '+e.message;}
+  finally{btn.disabled=false;}
+}
+function invPreRender(host,openBtn,modo,codigo,r){
+  host.textContent='';
+  var summary=invNode('div','');summary.style.cssText='font-weight:800;font-size:13px;margin:10px 0;color:var(--text)';host.appendChild(summary);
+  var detail=invNode('div',modo==='cola'?'Selección consumida: la costura de estas prendas ya está hecha. El vinil, empaque y demás tareas conservan su propio avance.':'Selección reservada hasta aprobación. Si se reprueba, las prendas vuelven a disponibilidad.');detail.style.cssText='font-size:11px;color:var(--muted);margin-bottom:8px';host.appendChild(detail);
+  var controls=invNode('div');controls.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin:8px 0';host.appendChild(controls);
+  function button(t,fn){var b=invNode('button',t);b.type='button';b.style.cssText='padding:8px 10px;background:var(--surface3);border:1px solid var(--accent);border-radius:8px;color:var(--text);font-weight:700;cursor:pointer';b.onclick=fn;controls.appendChild(b);return b;}
+  var inputs=[];
+  function update(){summary.textContent=inputs.filter(q=>q.chk.checked).length+' de '+Number(r.total||0)+' prendas seleccionadas de stock · '+Math.max(0,Number(r.total||0)-inputs.filter(q=>q.chk.checked).length)+' por fabricar';}
+  button('Seleccionar todas disponibles',function(){inputs.forEach(q=>{q.chk.checked=q.item.recomendada;if(!q.item.asignada)q.dep.value='';});update();});
+  button('Ninguna',function(){inputs.forEach(q=>{q.chk.checked=false;q.alt.checked=false;});update();});
+  r.items.forEach(function(x){
+    var row=invNode('div');row.style.cssText='border-top:1px solid var(--border);padding:8px 0;display:grid;gap:4px';
+    var lab=invNode('label');lab.style.cssText='display:flex;gap:8px;align-items:center;color:var(--text);font-size:12px;cursor:pointer';
+    var chk=document.createElement('input');chk.type='checkbox';chk.style.accentColor='var(--accent)';chk.checked=!!x.asignada;chk.disabled=!x.asignada&&Number(x.compatibles||0)<=0;lab.appendChild(chk);
+    lab.appendChild(invNode('span',[x.clavePieza, x.label||[x.genero,x.talla].join(' '), x.color, x.modelo].join(' · ')));row.appendChild(lab);
+    var text=x.asignada?('✅ '+x.estado+' · '+(x.deposito||'')+' · origen '+(x.origen||'—')+' · vinil '+(x.vinilOrigen||'—')):('Disponibles: '+Number(x.disponibles||0)+' · mismo vinil: '+Number(x.iguales||0));
+    var line=invNode('div',text);line.style.cssText='color:var(--muted);font-size:11px;margin-left:24px';row.appendChild(line);
+    var dep=document.createElement('select');dep.style.cssText='margin-left:24px;background:var(--surface3);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px;font-size:11px';
+    var auto=invNode('option','Depósito: automático (más antigua)');auto.value='';dep.appendChild(auto);
+    (x.depositos||[]).forEach(function(d){var op=invNode('option',d);op.value=d;dep.appendChild(op);});
+    if(x.asignada){dep.value=x.deposito;dep.disabled=true;}else if((x.depositos||[]).length)row.appendChild(dep);
+    var alt=document.createElement('input');alt.type='checkbox';alt.style.accentColor='var(--warn)';alt.checked=false;
+    if(!x.asignada && (x.vinilesOrigen||[]).some(function(v){return String(v).toLowerCase()!==String(x.vinil).toLowerCase();})){
+      var lab2=invNode('label');lab2.style.cssText='display:flex;gap:5px;align-items:center;color:var(--warn);font-size:11px;margin-left:22px';
+      lab2.appendChild(alt);lab2.appendChild(invNode('span','Confirmo que la base admite el vinil '+x.vinil+' (origen: '+x.vinilesOrigen.join(', ')+')'));row.appendChild(lab2);
+      alt.onchange=function(){if(alt.checked){chk.checked=true;update();}};
+    }
+    chk.onchange=function(){if(!chk.checked)alt.checked=false;update();};
+    inputs.push({item:x,chk:chk,alt:alt,dep:dep});host.appendChild(row);
+  });
+  var save=invNode('button','Guardar selección');save.type='button';save.style.cssText='width:100%;margin-top:10px;padding:11px;border:0;border-radius:8px;color:#06241b;background:var(--accent);font-weight:800;cursor:pointer';host.appendChild(save);
+  var result=invNode('div','');result.style.cssText='font-size:12px;color:var(--muted);margin-top:8px';host.appendChild(result);
+  update();
+  save.onclick=async function(){
+    if(save.disabled)return;
+    var sel=inputs.filter(q=>q.chk.checked).map(q=>({clavePieza:q.item.clavePieza,aceptaVinil:q.alt.checked,deposito:q.item.asignada?'':q.dep.value}));
+    var disabled=Array.from(host.querySelectorAll('input,select,button')).map(el=>[el,el.disabled]);disabled.forEach(pair=>pair[0].disabled=true);openBtn.disabled=true;
+    try{
+      if(!await uiConfirm('¿Guardar '+sel.length+' prendas vinculadas al '+codigo+'? Las no seleccionadas siguen fabricación normal.'))return;
+      result.textContent='Verificando selección y disponibilidad…';var v=await scriptPOSTjson({action:'guardarReservaStock',modo:modo,codigo:codigo,revision:r.revision,seleccion:JSON.stringify(sel)},45000);
+      if(!v||!v.ok)throw Error((v&&v.error)||'Sin confirmación del servidor');
+      if(!host.isConnected)return;
+      result.textContent='✅ '+v.asignadas+' vinculadas · '+(Number(v.total)-Number(v.asignadas))+' por fabricar';
+      openBtn.disabled=false;await invPreOpen(openBtn,modo,codigo);
+    }catch(e){if(host.isConnected)result.textContent='No se confirmó: '+e.message+' · Actualiza antes de reintentar.';}
+    finally{disabled.forEach(pair=>{if(pair[0].isConnected)pair[0].disabled=pair[1];});openBtn.disabled=false;}
+  };
+}
+
 function limMsg(t,ok){var m=document.getElementById('lim-msg');if(!t){m.style.display='none';return;}m.style.display='block';m.textContent=t;m.style.background=ok?'rgba(34,197,94,.15)':'rgba(239,68,68,.15)';m.style.color=ok?'#22c55e':'#ef4444';}
 function limPintarTelas(){
   var h=document.getElementById('lim-linea').value, tipo=document.getElementById('lim-tipo').value, sel=document.getElementById('lim-tela'), lst=[];
@@ -11828,14 +11895,26 @@ function tallerNombreTelaCorte(n){
   return tallerEsAmarilloBebe(n)?'AMARILLO BEBÉ':String(n||'—').split('-')[0].trim();
 }
 async function tallerConstruirCortadorHTML(codigos){
+  const verStock=await scriptPOSTjson({action:'leerProdAvance'},30000);
+  if(!verStock||!verStock.ok||verStock.stockValido!==true)throw new Error('No se pudo validar el inventario antes del reporte de corte.');
+  window.prodAvance=verStock.avance||{};
   const fecha=tallerFechaHoy();
   const fams={};   // familia -> color -> {rows[], unds, urgUnds, cods:Set, pk, telaTxt}
   codigos.forEach(cod=>{
     const g=tallerGrupos[cod]; if(!g) return;
+    prodPrefijos(g.packs);
     g.packs.forEach((p,pk0)=>{
+      const av=(window.prodAvance||{})[String(cod).toUpperCase()]||{}, cstr=av.costura||{};
+      const prefix=p._kp||p.codigoS||('P'+pk0);
+      const stockInPack=Object.keys(cstr).filter(k=>k.startsWith(prefix+'#')&&cstr[k]&&cstr[k].desdeStock===true);
+      if(stockInPack.length&&String(p.piezas||'').trim()!==String(p.piezasProd||'').trim())throw new Error('El detalle de producción y cola difiere en un pedido con stock; revisa '+cod);
       const desc=tallerDescripcionPack(p), fam=tallerFamiliaTela(p), piezas=tallerParsearPiezas(p.piezas), grupos={}; let sinFormato=0;
+      if(stockInPack.length&&piezas.some(pz=>pz.raw))throw new Error('Detalle de tallas incompleto en pedido con stock: '+cod);
       piezas.forEach((pz,pi)=>{
         if(pz.raw){ sinFormato++; return; }
+        const stockKey=prefix+'#'+(pz._i!=null?pz._i:pi);
+        if(cstr[stockKey]&&cstr[stockKey].desdeStock===true)return; // garment already sewn/cut; only missing garments go to cutter
+
         const costPz=tallerCosturaDe(cod,p,pk0,pz._i!=null?pz._i:pi);
         const telaPz=pz.tela||'', largoPz=pz.largo||'';
         const key=(pz.genero||'—')+'||'+(pz.talla||'—')+(pz.tapaboca?'||CAPB':(pz.capucha?'||CAP':''))+(pz.cuelloAlto?'||CUA':'')+(telaPz?'||'+telaPz:'')+(largoPz?'||'+largoPz:'')+(costPz?'||C:'+costPz:'');
@@ -11896,6 +11975,7 @@ async function tallerConstruirCortadorHTML(codigos){
       secs.push({head:headColor,cont:contColor,rows:filasArr,gap:12,wrap:rs=>`<table width="100%" cellpadding="0" cellspacing="0" style="border:2px solid #000;border-collapse:collapse;table-layout:fixed;margin-bottom:6px;"><colgroup><col style="width:36%"><col style="width:9%"><col style="width:20%"><col style="width:9%"><col style="width:26%"></colgroup><thead>${head}</thead><tbody>${rs}</tbody></table>`});
     }
   }
+  if(!secs.length)resumen='<b>No hay prendas por cortar en la selección (stock o sin piezas pendientes).</b>';
   return `<!DOCTYPE html>
 <html><head><meta charset="UTF-8"><title>Reporte Cortador - ${fecha}</title>
 <style>table{border-collapse:collapse;}@page{margin:8mm;}</style>
