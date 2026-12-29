@@ -5749,7 +5749,7 @@ async function cargarAprobacionesCashea(modo){
   try{
     const [, data, dataTasa, dataNotif] = await Promise.all([
       facturaCargarFlags(),
-      scriptGETjson({action:'leerCashea'}),
+      invStockLeerLista({action:'leerCashea'}),
       scriptGETjson({action:'leerTodosLosPrecios'}),
       scriptGETjson({action:'leerCasheaNotificados'}).catch(()=>null)
     ]);
@@ -5776,7 +5776,7 @@ async function cargarAprobacionesCashea(modo){
       const r=packs[0];
       const v=i=>String(r[i]||'').trim();
       const casheaPct=v(33);
-      const card=document.createElement('div');
+      const card=document.createElement('div'); card.dataset.invPreGroup=base;
       card.style.cssText='background:var(--surface);border:1.5px solid var(--accent);border-radius:12px;padding:16px;margin-bottom:14px;animation:slideUp .3s ease;';
       let html=`
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
@@ -5828,7 +5828,7 @@ async function cargarAprobacionesCashea(modo){
         ${facturaChk(packs[0][0])+cambioChk(packs[0][0],v(7),v(9))}${uniChip(packs[0][0],v(9),v(7),'Cashea')}
         ${(function(){window._etData=window._etData||{}; window._etData['cashea_'+base]={hoja:'APROBACIONES',rows:packs,recarga:'cargarAprobacionesCashea'}; return '<button type="button" onclick="editarTodoAbrir(\'cashea_'+base+'\')" style="width:100%;margin-top:8px;padding:10px;background:var(--surface2);border:1.5px solid var(--accent2);border-radius:10px;color:var(--accent2);font-family:\'Barlow\',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">✏️ EDITAR PEDIDO COMPLETO</button>';})()}
         ${ajusteBtn('cashea_'+base,'S',packs.map((pk,ix)=>({codigo:String(pk[0]||'').trim(),piezas:String(pk[17]||''),label:'Part '+(ix+1)})),'cargarAprobacionesCashea')}
-        ${invPrePanelHTML('pendiente',base)}
+        ${invStockReadNotice(data,'Cashea')}${invPrePanelHTML('pendiente',base)}
         <div style="margin-top:8px;margin-bottom:12px;">
           <div style="font-size:11px;color:var(--warn);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">⚡ Urgencia</div>
           <div style="display:flex;gap:6px;">
@@ -5848,7 +5848,7 @@ async function cargarAprobacionesCashea(modo){
             <div><span style="color:var(--muted);">Tela:</span> ${vp(15)}</div>
             <div><span style="color:var(--muted);">Vinil:</span> ${vp(16)}</div>
           </div>
-          ${vp(17)?`<div style="background:var(--surface2);border-radius:6px;padding:8px;font-size:12px;line-height:1.7;">${piezasAgrupadas(vp(17))}</div>`:''}
+          ${vp(17)?`<div style="background:var(--surface2);border-radius:6px;padding:8px;font-size:12px;line-height:1.7;">${invStockParteHTML(vp(17),vp(0),data.stockMarcasValido===true?data.stockMarcas:{})}</div>`:''}
         </div>`;
       });
       html+=casheaNotifHTML(base,v(23));
@@ -6904,7 +6904,7 @@ async function cargarCola(){
   const listEl=document.getElementById('cola-list');
   listEl.innerHTML=`<div style="text-align:center;padding:30px;color:var(--muted);"><span class="spinner">↻</span> Cargando cola...</div>`;
   try{
-    const [,data]=await Promise.all([facturaCargarFlags(), scriptGETjson({action:'leerCola',filtro:filtroCola})]);
+    const [,data]=await Promise.all([facturaCargarFlags(), invStockLeerLista({action:'leerCola',filtro:filtroCola})]);
     window._hdrCola=data.headers||window._hdrCola||null;
     const enCola=data.rows||[];
     if(!enCola.length){
@@ -6934,7 +6934,7 @@ async function cargarCola(){
     Object.entries(grupos).forEach(([base,packs])=>{
       const r=packs[0];
       const v=i=>String(r[i]||'').trim();
-      const card=document.createElement('div');
+      const card=document.createElement('div'); card.dataset.invPreGroup=base;
       card.style.cssText='background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px;animation:slideUp .3s ease;';
       let html=`
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
@@ -6972,7 +6972,7 @@ async function cargarCola(){
             <div><span style="color:var(--muted);">Tela:</span> ${vp(15)}</div>
             <div><span style="color:var(--muted);">Vinil:</span> ${vp(16)}</div>
           </div>
-          ${vp(17)?`<div style="background:var(--surface2);border-radius:6px;padding:8px;font-size:12px;line-height:1.7;">${vp(11)?modeloManga(vp(11),vp(12)):''}<br>${piezasAgrupadas(vp(17))}</div>`:''}
+          ${vp(17)?`<div style="background:var(--surface2);border-radius:6px;padding:8px;font-size:12px;line-height:1.7;">${vp(11)?modeloManga(vp(11),vp(12)):''}<br>${invStockParteHTML(vp(17),vp(0),data.stockMarcasValido===true?data.stockMarcas:{})}</div>`:''}
         </div>`;
       });
       if(filtroCola==='Pagado'){
@@ -7022,7 +7022,7 @@ async function cargarCola(){
         html+=facturaChk(packs[0][0])+cambioChk(packs[0][0],v(7),v(9))+uniChip(packs[0][0],v(9),v(7),'Cola');
         window._etData=window._etData||{}; window._etData['cola_'+base]={hoja:'COLA.P',rows:packs,recarga:'cargarCola'};
         html+=ajusteBtn('cola_'+base,'C',packs.map((pk,ix)=>({codigo:String(pk[1]||'').trim(),piezas:String(pk[17]||''),label:'Part '+(ix+1)})),'cargarCola');
-        html+=invPrePanelHTML('cola',base);
+        html+=invStockReadNotice(data,'Cola')+invPrePanelHTML('cola',base);
         html+=`<div style="margin-top:8px;">
           <div style="font-size:11px;color:var(--warn);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">⚡ Urgencia</div>
           <div style="display:flex;gap:6px;">
@@ -8147,7 +8147,7 @@ async function cargarSolicitudes(filtro){
       return;
     }
     // Pendientes → leer de APROBACIONES
-    const data=await scriptGETjson({action:'leerAprobaciones',filtro:filtroSolicitudes});
+    const data=await invStockLeerLista({action:'leerAprobaciones',filtro:filtroSolicitudes});
     window._hdrApro=data.headers||window._hdrApro||null;
     const filtradas=data.rows||[];
     if(!filtradas.length){
@@ -8179,7 +8179,7 @@ async function cargarSolicitudes(filtro){
     Object.entries(grupos).forEach(([base,packs])=>{
       const r=packs[0];
       const v=i=>String(r[i]||'').trim();
-      const card=document.createElement('div');
+      const card=document.createElement('div'); card.dataset.invPreGroup=base;
       card.style.cssText='background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px;animation:slideUp .3s ease;';
       let datosModalPendiente=null;
       let html=`
@@ -8221,7 +8221,7 @@ async function cargarSolicitudes(filtro){
             <div><span style="color:var(--muted);">Tela:</span> ${vp(15)}</div>
             <div><span style="color:var(--muted);">Vinil:</span> ${vp(16)}</div>
           </div>
-          ${vp(17)?`<div style="background:var(--surface2);border-radius:6px;padding:8px;font-size:12px;line-height:1.7;">${piezasAgrupadas(vp(17))}</div>`:''}
+          ${vp(17)?`<div style="background:var(--surface2);border-radius:6px;padding:8px;font-size:12px;line-height:1.7;">${invStockParteHTML(vp(17),vp(0),data.stockMarcasValido===true?data.stockMarcas:{})}</div>`:''}
         </div>`;
       });
       if(filtroSolicitudes==='Reprobado'){
@@ -8250,7 +8250,7 @@ async function cargarSolicitudes(filtro){
         html+=facturaChk(packs[0][0])+cambioChk(packs[0][0],v(7),v(9))+uniChip(packs[0][0],v(9),v(7),'Pendiente');
         window._etData=window._etData||{}; window._etData['pend_'+base]={hoja:'APROBACIONES',rows:packs,recarga:'cargarSolicitudes'};
         html+=ajusteBtn('pend_'+base,'S',packs.map((pk,ix)=>({codigo:String(pk[0]||'').trim(),piezas:String(pk[17]||''),label:'Part '+(ix+1)})),'cargarSolicitudes');
-        html+=invPrePanelHTML('pendiente',base);
+        html+=invStockReadNotice(data,'Pendientes')+invPrePanelHTML('pendiente',base);
         html+=`<div style="margin-top:8px;">
           <div style="font-size:11px;color:var(--warn);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">⚡ Urgencia</div>
           <div style="display:flex;gap:6px;">
@@ -9131,7 +9131,7 @@ async function buscarPedidoCOD(){
     // y armar la tarjeta con el MISMO diseño visual que usa Cola.
     let productosHtml='';
     try{
-      const dataProd=await scriptGETjson({action:'buscarProductosPorCOD', cod:cod});
+      const dataProd=await invStockLeerLista({action:'buscarProductosPorCOD', cod:cod});
       if(dataProd.ok && dataProd.packs && dataProd.packs.length){
         const packs=dataProd.packs;
         const p0=packs[0];
@@ -9166,7 +9166,8 @@ async function buscarPedidoCOD(){
             <span style="color:var(--muted);">Retira:</span> ${p0.retiraNombre||data.nombre}${p0.retiraCi?` · C.I: ${p0.retiraCi}`:''}${p0.retiraCel?` · Cel: ${p0.retiraCel}${waIcono(p0.retiraCel)}`:''}
           </div>
           ${packs.map((pk,idx)=>{
-            const piezasFmt=piezasAgrupadas((pk.piezas||'').split('|').map(s=>s.trim()).filter(Boolean).join(' | '));
+            const mark=dataProd.stockMarcasValido===true&&(dataProd.marcasPorPack||[])[idx];
+            const piezasFmt=invStockResumenPiezas((pk.piezas||'').split('|').map(s=>s.trim()).filter(Boolean).join(' | '),mark&&mark.prefix,mark&&mark.marcas);
             return `<div style="border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px;background:var(--bg);">
               <div style="font-family:'Barlow',sans-serif;font-size:15px;font-weight:700;color:var(--text);margin-bottom:8px;">Part ${idx+1} · ${pk.pack||''} · <span style="color:var(--muted);font-size:13px;">${pk.codigoC||''}</span></div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;margin-bottom:6px;">
@@ -10715,6 +10716,7 @@ function tallerDetalleHTML(g,cod){
       '<span style="'+chip+'">'+tallerSwatch(p.vinil,'vin')+'Vinil&nbsp;<b>'+e(p.vinil||'—')+'</b></span>'+
       (tallas?tallas.split(' · ').map(function(t){return '<span style="'+chip+'border-color:var(--accent);color:var(--accent);font-weight:800;">'+e(t)+'</span>'}).join(''):'');
   }).join('');
+  var marcasDetalle=g.packs.map(function(p,i){var orig=gk.packs[i];if(!orig||String(p.piezas)!==String(p.piezasProd))return '';var m=invStockProdMarcas(orig,i,av,window.prodStockValido);if(!Object.keys(m).length)return '';return '<div style="font-size:12px;padding:8px 0">'+invStockResumenPiezas(p.piezas,orig._kp||orig.codigoS,m)+'</div>';}).join('');
   var ent=[]; if(g.correo)ent.push(e(g.correo)); if(g.celular)ent.push('📱 '+e(g.celular));
   var retira=(g.retira&&g.retira!==g.nombre)?'<div><span style="color:var(--muted)">Retira:</span> <b style="color:var(--text)">'+e(g.retira)+'</b>'+(g.retiraCi?' · CI '+e(g.retiraCi):'')+(g.retiraCel?' · '+e(g.retiraCel):'')+'</div>':'';
   var aj=ajusteBtn('t_'+cod,'C',g.packs.map(function(p,i){return {codigo:p.codigoC,piezas:p.piezas,label:'Pack '+(i+1)}}).filter(function(x){return x.codigo}),'cargarTaller',true);
@@ -10722,7 +10724,7 @@ function tallerDetalleHTML(g,cod){
     '<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)"><span>Avance <b style="color:'+(okAv?'var(--accent)':'var(--warn)')+'">'+hechas+'/'+ks.length+' piezas</b></span><span>🕐 '+e(g.fecha||'—')+'</span></div>'+
     (function(){ var em=ks.filter(function(k){return (av.emp||[]).indexOf(k)>=0}).length; return ks.length?'<div style="font-size:12px;margin-top:4px;color:var(--muted)">📦 Empacado <b style="color:'+(em>=ks.length?'#eab308':'var(--warn)')+'">'+em+'/'+ks.length+' piezas</b>'+(em>=ks.length?' ✅ listo para el mensajero':'')+'</div>':''; })()+
     '<div style="font-size:12px;margin-top:4px;color:var(--muted)">🎨 Vinil fabricado <b style="color:'+(vinOk?'var(--accent)':'var(--warn)')+'">'+vinN+'/'+ks.length+' piezas</b>'+(vinOk?' ✅':'')+'</div>'+
-    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center">'+chips+aj+'</div>'+
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center">'+chips+aj+'</div>'+marcasDetalle+
     '<div style="font-size:12.5px;line-height:1.7;color:var(--muted);background:var(--surface2);border-radius:10px;padding:10px 12px">'+
     '<div><b style="color:var(--text)">'+e(g.nombre)+'</b> · CI '+e(g.cedula||'—')+(ent.length?' · '+ent.join(' · '):'')+'</div>'+
     '<div>📦 <b style="color:var(--text)">'+e((ag[0]||'—').trim())+'</b>'+(ag.length>1?' — '+e(ag.slice(1).join('—').trim()):'')+'</div>'+retira+'</div>';
@@ -11212,6 +11214,47 @@ async function invExtraerPieza(cod,x,b){
   }catch(e){alert('No se confirmó la extracción: '+e.message+'. Comprueba el estado antes de reintentar.');if(b.isConnected){b.disabled=false;b.textContent='Verificar extracción';b.onclick=function(){invSugerirPedido(cod)}};}
 }
 
+
+function invStockBadge(estado){
+  if(estado!=='Reservada'&&estado!=='Consumida')return '';
+  return '<span class="inv-stock-mark" aria-label="'+(estado==='Reservada'?'Reservada de stock':'Descontada de stock')+'" style="display:inline-block;margin-left:6px;border:1px solid #35b98c;border-radius:20px;padding:1px 7px;font-size:10px;font-weight:800;line-height:1.55;white-space:nowrap;color:#087654;background:#d1fae5;">✓ '+(estado==='Reservada'?'Reservada de stock':'Descontada de stock')+'</span>';
+}
+function invStockResumenPiezas(s,prefix,marks){
+  var L=String(s||'').split(' | ').map(x=>x.trim()).filter(Boolean), bloques=[],act=null,found=false;
+  L.forEach(function(l){if(/^(LogoPecho|LogoEspalda|LogoManga|Tela|Largo):/.test(l)){if(act)act.l.push(l);return;}var i=bloques.length,k=String(prefix||'')+'#'+i,m=marks&&marks[k],state=m&&m.label===l&&['Reservada','Consumida'].includes(m.estado)?m.estado:'';if(state)found=true;act={l:[l],i:i,estado:state};bloques.push(act);});
+  if(!found)return piezasAgrupadas(s);
+  bloques=bloques.map(function(b){var m=/^(\S+)\s+(\S+)/.exec(b.l[0])||[];b.g=m[1]||'';b.z=m[2]||'';return b;}).sort(function(a,b){return ordCmpGT(a.g,a.z,b.g,b.z)||(a.i-b.i);});
+  var map=new Map(),order=[];bloques.forEach(function(b){var k=JSON.stringify([b.l,b.estado]);if(!map.has(k)){map.set(k,{l:b.l,n:0,estado:b.estado});order.push(k);}map.get(k).n++;});
+  return order.map(function(k){var g=map.get(k);return (g.n>1?'<b style="color:var(--accent);margin-right:4px">'+g.n+'×</b>':'')+prodEsc(g.l[0])+invStockBadge(g.estado)+(g.l.length>1?'<br>'+g.l.slice(1).map(prodEsc).join('<br>'):'');}).join('<div style="height:8px"></div>')+(order.length<bloques.length?'<div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--border);font-size:11px;color:var(--muted)">Total: '+bloques.length+' piezas · '+order.length+' combinaciones</div>':'');
+}
+function invStockProdMarcas(pack,idx,advance,valid){
+  var marcas={};if(valid!==true||!advance||!advance.costura)return marcas;
+  prodKeysPack(pack,idx).forEach(function(o){var c=advance.costura[o.key];if(c&&c.desdeStock===true)marcas[o.key]={estado:'Consumida',label:o.txt};});return marcas;
+}
+function invStockReadNotice(data,scope){
+  if(!data||data.stockMarcasValido!==true)return '<div class="inv-stock-read-notice" style="font-size:11px;color:var(--warn);margin-bottom:8px">⚠ No se pudieron verificar las marcas de stock de '+scope+'. Actualiza para comprobar.</div>';
+  return '';
+}
+
+
+async function invStockLeerLista(params,timeout){
+  var d=await scriptPOSTjson(Object.assign({},params,{stockMarcas:'1'}),timeout||30000);
+  if(d&&d.ok)return d;
+  // Preserve the established list if the optional stock projection failed; show no unverified badge.
+  var fallback=await scriptGETjson(params,timeout||30000);
+  if(!fallback||!fallback.ok)throw Error((fallback&&fallback.error)||(d&&d.error)||'No se pudo leer el pedido');
+  return fallback;
+}
+function invStockParteHTML(s,prefix,marks){
+  return '<div data-inv-part="'+prodEsc(prefix)+'" data-inv-raw="'+prodEsc(s)+'">'+invStockResumenPiezas(s,prefix,marks)+'</div>';
+}
+function invStockRefreshCard(openBtn,items){
+  var card=openBtn.closest('[data-inv-pre-group]');if(!card)return;
+  var m={};(items||[]).forEach(function(x){if(x.asignada&&['Reservada','Consumida'].includes(x.estado))m[x.clavePieza]={estado:x.estado,label:x.label};});
+  card.querySelectorAll('[data-inv-part]').forEach(function(e){if(!e.dataset.invPart)return;e.innerHTML=invStockResumenPiezas(e.dataset.invRaw,e.dataset.invPart,m);});
+  card.querySelectorAll('.inv-stock-read-notice').forEach(e=>e.remove());
+}
+
 function invPrePanelHTML(modo,codigo){
   if(!/^[SC]-\d+(?:\.\d+)*$/.test(String(codigo)))return '';
   return '<div class="inv-pre-panel" style="background:var(--surface2);border:1.5px solid var(--accent);border-radius:10px;padding:10px;margin-top:8px"><button type="button" style="width:100%;padding:10px;background:transparent;border:1px solid var(--accent);border-radius:8px;color:var(--accent);font-size:13px;font-weight:800;cursor:pointer" onclick="invPreOpen(this,\''+modo+'\',\''+codigo+'\')">📦 '+(modo==='cola'?'Asignar stock al pedido':'Reservar desde stock')+'</button><div class="inv-pre-content" aria-live="polite"></div></div>';
@@ -11223,6 +11266,7 @@ async function invPreOpen(btn,modo,codigo){
     var r=await scriptPOSTjson({action:'sugerirReservaStock',modo:modo,codigo:codigo},30000);
     if(!host.isConnected)return;
     if(!r||!r.ok||!Array.isArray(r.items))throw Error((r&&r.error)||'No se pudo consultar la reserva.');
+    invStockRefreshCard(btn,r.items);
     invPreRender(host,btn,modo,codigo,r);
   }catch(e){if(host.isConnected)host.textContent='No se pudo consultar: '+e.message;}
   finally{btn.disabled=false;}
@@ -11444,7 +11488,7 @@ async function cargarProduccion(usarCache){
             <div><span style="color:var(--muted);">Tela:</span> ${p.tela||'—'}</div>
             <div><span style="color:var(--muted);">Vinil:</span> ${p.vinil||'—'}</div>
           </div>
-          ${p.piezas?`<div style="background:var(--surface2);border-radius:6px;padding:8px;font-size:12px;line-height:1.7;">${[modeloManga(p.modelo,p.manga),(p.capucha&&!/^sin/i.test(p.capucha)&&String(p.modelo||'').toLowerCase().indexOf(String(p.capucha).toLowerCase())<0?p.capucha:'')].filter(Boolean).join(' ')}<br>${piezasAgrupadas(p.piezas)}</div>`:''}
+          ${p.piezas?`<div style="background:var(--surface2);border-radius:6px;padding:8px;font-size:12px;line-height:1.7;">${[modeloManga(p.modelo,p.manga),(p.capucha&&!/^sin/i.test(p.capucha)&&String(p.modelo||'').toLowerCase().indexOf(String(p.capucha).toLowerCase())<0?p.capucha:'')].filter(Boolean).join(' ')}<br>${invStockResumenPiezas(p.piezas,p._kp||p.codigoS,invStockProdMarcas(p,i,_av,window.prodStockValido))}</div>`:''}
         </div>`).join('');
       const card=document.createElement('div'); card.className='prod-card'; card.dataset.q=busqNorm([cod,g.nombre,g.cedula,g.packs.map(p=>p.codigoS).join(' ')].join(' '));
       card.style.cssText=`background:var(--surface);border:1px solid ${g.urgente?'var(--warn)':'var(--border)'};border-radius:12px;padding:16px;margin-bottom:14px;animation:slideUp .3s ease;`;
