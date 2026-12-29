@@ -9675,7 +9675,7 @@ async function subAbrirPanel(){
   o=document.createElement('div'); o.id='sub-panel'; o.style.cssText='position:fixed;inset:0;z-index:10000;background:#f4f4f4;overflow:auto;color:#111;font-family:Barlow,Arial,sans-serif';
   o.innerHTML='<div style="padding:30px;font-size:15px">⏳ Cargando piezas de sublimación…</div>'; document.body.appendChild(o);
   try{
-    var rs=await Promise.all([scriptGETjson({action:'leerProduccion'},25000),scriptGETjson({action:'leerProdAvance'},20000)]);
+    var rs=await Promise.all([scriptGETjson({action:'leerProduccion'},25000),scriptPOSTjson({action:'leerProdAvance'},20000)]);
     var rows=(rs[0]&&rs[0].rows)||[]; window.prodAvance=(rs[1]&&rs[1].avance)||window.prodAvance||{}; SUBP.av=window.prodAvance;
     var grupos={}; rows.forEach(function(x){ var v=function(i){return String(x[i]||'').trim()}, cod=v(2)||v(1)||v(0);
       if(!grupos[cod]) grupos[cod]={cod:cod,nombre:v(4),packs:[]}; grupos[cod].packs.push({modelo:v(8),manga:v(9),capucha:v(10),pack:v(11),tela:v(12),vinil:v(13),piezas:v(14),codigoS:v(0),codigoC:v(1)}); });
@@ -9817,7 +9817,8 @@ function prodPintarCostura(host){
     }
     var d=document.createElement('span'); d.style.cssText='width:1px;height:16px;background:#d4d4d8;margin:0 4px;'; box.appendChild(d);
     lab('COSTURA');
-    if(e&&e.pag){
+    if(e&&e.desdeStock){ var stk=document.createElement('span'); stk.style.cssText='font-size:11px;font-weight:800;color:#047857;background:#d1fae5;border-radius:7px;padding:3px 9px;'; stk.textContent='📦 Extraída de inventario'+(e.ref?' · '+e.ref:'')+(e.conflictoHistorico?' · Revisar conflicto histórico':''); box.appendChild(stk); }
+    else if(e&&e.pag){
       var s=document.createElement('span'); s.style.cssText='font-size:11px;font-weight:700;color:#555;background:#e5e7eb;border-radius:7px;padding:3px 9px;';
       s.textContent='💰 Pagado · '+e.c+' · '+e.pag; box.appendChild(s);
     } else if(e){
@@ -9868,13 +9869,13 @@ async function costurasAbrirPanel(){
   var o=document.getElementById('cstr-panel'); if(o) o.remove();
   o=document.createElement('div'); o.id='cstr-panel'; o.style.cssText='position:fixed;inset:0;z-index:10000;background:#f4f4f4;overflow:auto;color:#111;font-family:Barlow,Arial,sans-serif';
   o.innerHTML='<div style="padding:30px;font-size:15px">⏳ Cargando costureras...</div>'; document.body.appendChild(o);
-  try{ var a=await scriptGETjson({action:'leerProdAvance'},20000); window.prodAvance=(a&&a.avance)||{}; }catch(e){}
+  try{ var a=await scriptPOSTjson({action:'leerProdAvance'},20000); window.prodAvance=(a&&a.avance)||{}; }catch(e){}
   try{ var c=await scriptGETjson({action:'leerCortesCostura'},20000); CSTR.cortes=(c&&c.cortes)||[]; }catch(e){ CSTR.cortes=[]; }
   await costurasCargar(true); costurasPintarPanel();
 }
 function costurasPorNombre(){
   var por={}, av=window.prodAvance||{}; (window.COSTURERAS||[]).forEach(function(n){ por[n]=[]; });
-  Object.keys(av).forEach(function(cod){ var c=(av[cod]&&av[cod].costura)||{}; Object.keys(c).forEach(function(k){ var e=costuraEnt(c[k]); if(!e||!e.c) return; (por[e.c]=por[e.c]||[]).push(Object.assign({},e,{cod:cod,key:k})); }); });
+  Object.keys(av).forEach(function(cod){ var c=(av[cod]&&av[cod].costura)||{}; Object.keys(c).forEach(function(k){ var e=costuraEnt(c[k]); if(!e||!e.c||e.desdeStock) return; (por[e.c]=por[e.c]||[]).push(Object.assign({},e,{cod:cod,key:k})); }); });
   return por;
 }
 /* ===== 📊 KPIs de producción y costura (dentro del panel de Costureras) =====
@@ -10169,6 +10170,7 @@ function prodCosturaDelta(cod,ks,nuevoMap){
   var delta={};
   ks.forEach(function(k){
     var a=prev[k], b=nuevoMap[k];
+    if((a&&a.desdeStock)||(b&&b.desdeStock))return;
     var sa=a?JSON.stringify(a):'';
     var sb=b?JSON.stringify(b):'';
     if(sa!==sb) delta[k]=b?b:null;
@@ -11117,7 +11119,7 @@ function invItemValid(x){return x&&['modelo','presentacion','color','deposito','
 async function invCargar(){
   var run=++INV.request;
   invMsg('Consultando disponibilidad actual…');invEl('inv-lista').textContent='';invEl('inv-totales').textContent='';invEl('inv-fecha').textContent='';INV.loaded=false;
-  try{var r=await scriptGETjson({action:'listarStockInventario'},25000);if(run!==INV.request)return;if(!r||!r.ok||!Array.isArray(r.items)||!r.items.every(invItemValid))throw Error((r&&r.error)||'El servidor no devolvió existencias válidas.');
+  try{var r=await scriptPOSTjson({action:'listarStockInventario'},25000);if(run!==INV.request)return;if(!r||!r.ok||!Array.isArray(r.items)||!r.items.every(invItemValid))throw Error((r&&r.error)||'El servidor no devolvió existencias válidas.');
     INV.items=r.items;INV.catalogo=r.catalogo||{};INV.permisos=r.permisos||{};INV.loaded=true;
     invEl('inv-fecha').textContent=r.fecha?'Actualizado: '+r.fecha:'Consulta actual del servidor';
     invEl('inv-conteo-btn').style.display=INV.permisos.conteoTienda?'':'none';
@@ -11176,7 +11178,7 @@ async function invGuardarConteo(){
 var INV_SUG_REQ=0,INV_SUG_PENDING=new Map();
 async function invSugerirPedido(cod){
   var host=invEl('prod-inv-sugerir'),run=++INV_SUG_REQ;if(!host)return;host.textContent='Consultando coincidencias de stock…';
-  try{var r=await scriptGETjson({action:'sugerirStockPedido',cod:String(cod)},25000);if(run!==INV_SUG_REQ||prodCodAbierto!==cod||!host.isConnected)return;
+  try{var r=await scriptPOSTjson({action:'sugerirStockPedido',cod:String(cod)},25000);if(run!==INV_SUG_REQ||prodCodAbierto!==cod||!host.isConnected)return;
     if(!r||!r.ok||!Array.isArray(r.items))throw Error((r&&r.error)||'Sin respuesta de inventario');
     host.textContent='';var title=invNode('div','📦 Stock compatible con este pedido');title.style.cssText='font-weight:800;margin-bottom:8px';host.appendChild(title);
     if(!r.items.length){host.appendChild(invNode('div','No hay coincidencias disponibles. Se mantiene la fabricación normal.'));return}
@@ -11197,6 +11199,9 @@ async function invExtraerPieza(cod,x,b){
   try{var r=await scriptPOSTjson({action:'descontarStockPedido',cod:String(cod),clavePieza:x.clavePieza,deposito:x.deposito,idempotencyKey:INV_SUG_PENDING.get(id)},45000);
     if(!r||!r.ok)throw Error((r&&r.error)||'Sin confirmación del servidor');
     INV_SUG_PENDING.delete(id);
+    var av=await scriptPOSTjson({action:'leerProdAvance'},25000);if(!av||!av.ok||!av.avance||!av.avance[String(cod).toUpperCase()])throw Error('Extracción registrada; falta refrescar el avance de producción. Cierra y vuelve a abrir este pedido.');
+    window.prodAvance=av.avance;
+    if(prodCodAbierto===cod&&!prodDirty){var live=av.avance[String(cod).toUpperCase()];prodCostura={};Object.keys(live.costura||{}).forEach(function(k){prodCostura[k]=costuraEnt(live.costura[k]);});prodPintarCostura(invEl('prod-packs'));prodActualizarBarra();}
     await invSugerirPedido(cod);
   }catch(e){alert('No se confirmó la extracción: '+e.message+'. Comprueba el estado antes de reintentar.');if(b.isConnected){b.disabled=false;b.textContent='Verificar extracción';b.onclick=function(){invSugerirPedido(cod)}};}
 }
@@ -11318,7 +11323,7 @@ async function cargarProduccion(usarCache){
     const _cache=(usarCache===true&&window._prodRowsCache)?window._prodRowsCache:null;
     const data=_cache||await scriptGETjson({action:'leerProduccion'}); window._prodRowsCache=data;
     const rows=data.rows||[];
-    if(!_cache){ try{ const av=await scriptGETjson({action:'leerProdAvance'}); window.prodAvance=(av&&av.avance)||{}; }catch(e){ window.prodAvance=window.prodAvance||{}; } }
+    if(!_cache){ try{ const av=await scriptPOSTjson({action:'leerProdAvance'}); window.prodAvance=(av&&av.avance)||{}; }catch(e){ window.prodAvance=window.prodAvance||{}; } }
     if(rows.length===0){
       msg.style.background='#0a2a0a'; msg.style.color='var(--accent)';
       msg.innerHTML='✅ No hay pedidos en producción';
@@ -11514,7 +11519,7 @@ async function cargarTaller(){
     const [data, fuente]=await Promise.all([
       scriptGETjson({action:'leerProduccion'}),
       scriptGETjson({action:'leerTallerFuente'}).catch(()=>({ok:false})),
-      scriptGETjson({action:'leerProdAvance'}).then(av=>{ window.prodAvance=(av&&av.avance)||{}; }).catch(()=>{ window.prodAvance=window.prodAvance||{}; }),
+      scriptPOSTjson({action:'leerProdAvance'}).then(av=>{ window.prodAvance=(av&&av.avance)||{}; }).catch(()=>{ window.prodAvance=window.prodAvance||{}; }),
       facturaCargarFlags().catch(()=>{}),
       scriptGETjson({action:'leerEstadoEnvio'},15000).then(es=>{ window._estadoEnvio=(es&&es.estados)||{}; }).catch(()=>{ window._estadoEnvio=window._estadoEnvio||{}; })
     ]);
@@ -18365,7 +18370,7 @@ function tallerEditarPedido(cod){
 async function tallerCosturaOk(cod){
   try{
     cod=String(cod||'').toUpperCase(); if(!cod) return;
-    var av=await scriptGETjson({action:'leerProdAvance'},20000), a=((av&&av.avance)||{})[cod];
+    var av=await scriptPOSTjson({action:'leerProdAvance'},20000), a=((av&&av.avance)||{})[cod];
     if(!a||!a.costura) return;
     var c=a.costura, n=0, ahora=costuraAhora();
     Object.keys(c).forEach(function(k){ var e=costuraEnt(c[k]); if(e&&e.c&&e.env&&!e.est&&!e.pag){ e.est='ok'; e.rec=ahora; c[k]=e; n++; } });
