@@ -11560,9 +11560,9 @@ function tallerParsearPiezas(piezasStr){
       return;
     }
     // Formato A: "Genero Talla[ CON CAPUCHA] - Nombre"
-    const mA=tok.match(/^(\S+)\s+(\S+)(\s+CON\s+(?:CAPUCHA|CUELLO\s+ALTO))?\s*-\s*(.+)$/i);
+    const mA=tok.match(/^(\S+)\s+(\S+)(\s+(?:CAPUCHA\s+CON\s+TAPA\s*BOCA|CON\s+(?:CAPUCHA(?:\s+CON\s+TAPA\s*BOCA)?|CUELLO\s+ALTO)))?\s*-\s*(.+)$/i);
     if(mA && generoRegex.test(mA[1])){
-      piezas.push({genero:mA[1].trim(), talla:mA[2].trim(), capucha:!!mA[3]&&/CAPUCHA/i.test(mA[3]), cuelloAlto:!!mA[3]&&/CUELLO/i.test(mA[3]), nombre:mA[4].trim()});
+      piezas.push({genero:mA[1].trim(), talla:mA[2].trim(), capucha:!!mA[3]&&/CAPUCHA/i.test(mA[3]), tapaboca:!!mA[3]&&/TAPA\s*BOCA/i.test(mA[3]), cuelloAlto:!!mA[3]&&/CUELLO/i.test(mA[3]), nombre:mA[4].trim()});
       return;
     }
     // Formato B: "Genero Talla[ CON CAPUCHA][ xN]" (Short/Manga Cero sin nombre, sin guion)
@@ -11572,12 +11572,12 @@ function tallerParsearPiezas(piezasStr){
       let n=1;
       let mCount=resto.match(/\s+x(\d+)\s*$/i);   // la cantidad puede ir al final ("L CON CAPUCHA x2")...
       if(mCount){ n=parseInt(mCount[1])||1; resto=resto.slice(0,mCount.index).trim(); }
-      const mCap=resto.match(/^(.*?)\s+CON\s+(CAPUCHA|CUELLO\s+ALTO)\s*$/i);
+      const mCap=resto.match(/^(.*?)\s+(CAPUCHA\s+CON\s+TAPA\s*BOCA|CON\s+(?:CAPUCHA(?:\s+CON\s+TAPA\s*BOCA)?|CUELLO\s+ALTO))\s*$/i);
       const tieneCapucha=!!mCap&&/CAPUCHA/i.test(mCap[2]), tieneCuello=!!mCap&&/CUELLO/i.test(mCap[2]);
       if(mCap) resto=mCap[1].trim();
       mCount=resto.match(/\s+x(\d+)\s*$/i);       // ...o antes de la capucha ("L x2 CON CAPUCHA")
       if(mCount){ n=parseInt(mCount[1])||1; resto=resto.slice(0,mCount.index).trim(); }
-      for(let i=0;i<n;i++) piezas.push({genero:mB[1].trim(), talla:resto, capucha:tieneCapucha, cuelloAlto:tieneCuello, nombre:''});
+      for(let i=0;i<n;i++) piezas.push({genero:mB[1].trim(), talla:resto, capucha:tieneCapucha, tapaboca:!!mCap&&/TAPA\s*BOCA/i.test(mCap[2]), cuelloAlto:tieneCuello, nombre:''});
       return;
     }
     // Formato C: "Talla[ xN]" suelta, sin genero
@@ -11708,8 +11708,8 @@ async function tallerConstruirCortadorHTML(codigos){
         if(pz.raw){ sinFormato++; return; }
         const costPz=tallerCosturaDe(cod,p,pk0,pz._i!=null?pz._i:pi);
         const telaPz=pz.tela||'', largoPz=pz.largo||'';
-        const key=(pz.genero||'—')+'||'+(pz.talla||'—')+(pz.capucha?'||CAP':'')+(pz.cuelloAlto?'||CUA':'')+(telaPz?'||'+telaPz:'')+(largoPz?'||'+largoPz:'')+(costPz?'||C:'+costPz:'');
-        if(!grupos[key]) grupos[key]={genero:pz.genero||'—',talla:pz.talla||'—',capucha:pz.capucha,cuelloAlto:pz.cuelloAlto,tela:telaPz,largo:largoPz,ajuste:pz.ajuste,cost:costPz,unds:0};
+        const key=(pz.genero||'—')+'||'+(pz.talla||'—')+(pz.tapaboca?'||CAPB':(pz.capucha?'||CAP':''))+(pz.cuelloAlto?'||CUA':'')+(telaPz?'||'+telaPz:'')+(largoPz?'||'+largoPz:'')+(costPz?'||C:'+costPz:'');
+        if(!grupos[key]) grupos[key]={genero:pz.genero||'—',talla:pz.talla||'—',capucha:pz.capucha,tapaboca:pz.tapaboca,cuelloAlto:pz.cuelloAlto,tela:telaPz,largo:largoPz,ajuste:pz.ajuste,cost:costPz,unds:0};
         grupos[key].unds++;
       });
       const add=(colorTxt,row,unds)=>{
@@ -11720,7 +11720,7 @@ async function tallerConstruirCortadorHTML(codigos){
       };
       Object.values(grupos).forEach(gr=>{
         const colorTxt=tallerNombreTelaCorte(gr.tela||p.tela);
-        const obsBase=gr.largo?gr.largo.toUpperCase():(gr.capucha?'CON CAPUCHA':(gr.cuelloAlto?'CON CUELLO ALTO':'SIN CAPUCHA'));
+        const obsBase=gr.largo?gr.largo.toUpperCase():(gr.tapaboca?'CAPUCHA CON TAPABOCA':(gr.capucha?'CON CAPUCHA':(gr.cuelloAlto?'CON CUELLO ALTO':'SIN CAPUCHA')));
         const obs=gr.ajuste?('⚠ AJUSTADA: ANCHO '+gr.ajuste.ancho+' / LARGO '+gr.ajuste.largo+' · '+obsBase):obsBase;
         add(colorTxt,{cod,junto:uniDeGrupo(g).cods,urg:!!g.urgente,desc,talla:(gr.talla||'—').toUpperCase(),genero:(gr.genero||'—').toUpperCase(),unds:gr.unds,obs,cost:gr.cost},gr.unds);
       });
@@ -11913,8 +11913,8 @@ function tallerConstruirEstampadorHTML(codigos, rec){
         }
         const telaPz=pz.tela||''; // solo se llena cuando el pack tiene colores mezclados (Opción B)
         const logoKey=(pz.logoPecho||'')+'|'+(pz.logoEspalda||'')+'|'+(pz.logoManga||'');
-        const key=(pz.genero||'—')+'||'+(pz.talla||'—')+'||'+(pz.nombre||'')+(pz.capucha?'||CAP':'')+(pz.cuelloAlto?'||CUA':'')+(telaPz?'||'+telaPz:'')+'||'+logoKey+(pz._cost?'||C:'+pz._cost:'');
-        if(!grupos[key]) grupos[key]={cost:pz._cost||'', genero:pz.genero||'—', talla:pz.talla||'—', ajuste:pz.ajuste, nombre:pz.nombre||'', capucha:pz.capucha, cuelloAlto:pz.cuelloAlto, tela:telaPz,
+        const key=(pz.genero||'—')+'||'+(pz.talla||'—')+'||'+(pz.nombre||'')+(pz.tapaboca?'||CAPB':(pz.capucha?'||CAP':''))+(pz.cuelloAlto?'||CUA':'')+(telaPz?'||'+telaPz:'')+'||'+logoKey+(pz._cost?'||C:'+pz._cost:'');
+        if(!grupos[key]) grupos[key]={cost:pz._cost||'', genero:pz.genero||'—', talla:pz.talla||'—', ajuste:pz.ajuste, nombre:pz.nombre||'', capucha:pz.capucha, tapaboca:pz.tapaboca, cuelloAlto:pz.cuelloAlto, tela:telaPz,
           logoPecho:pz.logoPecho||'', logoEspalda:pz.logoEspalda||'', logoManga:pz.logoManga||'', unds:0};
         grupos[key].unds++;
       });
@@ -11928,7 +11928,7 @@ function tallerConstruirEstampadorHTML(codigos, rec){
         if(gr.logoEspalda&&!vis.cub.e) logosPieza.push('ESPALDA: '+gr.logoEspalda.toUpperCase()+' (EN GRANDE)');
         if(gr.logoManga&&!vis.cub.m)   logosPieza.push('MANGA: '+gr.logoManga.toUpperCase());
         const logosTxt=(logosPieza.length?`<br><span style="font-weight:700;color:#a00;">${logosPieza.join(' · ')}</span>`:'')+vis.html;
-        return `${(gr.genero||'—').toUpperCase()} ${(gr.talla||'—').toUpperCase()}${gr.ajuste?' <b style="color:#a00;">⚠ AJUSTADA (ANCHO '+gr.ajuste.ancho+' / LARGO '+gr.ajuste.largo+')</b>':''} (${gr.capucha?'CON CAPUCHA':(gr.cuelloAlto?'CON CUELLO ALTO':'SIN CAPUCHA')})${gr.nombre?' - <span style="font-weight:700;font-size:15px;'+tallerEstiloNombreVinil(p.vinil)+'">'+gr.nombre.toUpperCase()+'</span>':''} (${gr.unds} UNDS)${tallerEtiquetaCostura(gr.cost)}${logosTxt}`;
+        return `${(gr.genero||'—').toUpperCase()} ${(gr.talla||'—').toUpperCase()}${gr.ajuste?' <b style="color:#a00;">⚠ AJUSTADA (ANCHO '+gr.ajuste.ancho+' / LARGO '+gr.ajuste.largo+')</b>':''} (${gr.tapaboca?'CAPUCHA CON TAPABOCA':(gr.capucha?'CON CAPUCHA':(gr.cuelloAlto?'CON CUELLO ALTO':'SIN CAPUCHA'))})${gr.nombre?' - <span style="font-weight:700;font-size:15px;'+tallerEstiloNombreVinil(p.vinil)+'">'+gr.nombre.toUpperCase()+'</span>':''} (${gr.unds} UNDS)${tallerEtiquetaCostura(gr.cost)}${logosTxt}`;
       });
       const lineasTalla=lineasArr.join('<br><br>');
       const telaDe=Object.values(grupos).map(gr=>gr.raw?'':String(gr.tela||'').trim().toUpperCase());
