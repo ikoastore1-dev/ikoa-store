@@ -8873,6 +8873,11 @@ document.getElementById('gestion-form').addEventListener('submit',async function
     return;
   }
 
+  if(tipo==='Enviado'){
+    try{await v242DespachoUI_({modo:'MANUAL',cod:formData.get('codigo'),guia:formData.get('numero_guia')},msg,btn);}
+    finally{btn.textContent='📤 ENVIAR GESTIÓN';}
+    return;
+  }
   try{
     if(tipo==='COD'){
       btn.textContent='⏳ Leyendo COD...';
@@ -9239,6 +9244,40 @@ async function buscarPedidoCOD(){
   }
 }
 
+// V242: dispatch is owned by the server. No legacy or Make fallback.
+const v242DispatchBusy=new Set();
+async function v242DespachoUI_(req,msg,btn){
+  const cod=String(req.cod||'').trim(), guia=String(req.guia||'').trim().toUpperCase();
+  const cods=[...new Set((req.cods||[cod]).map(String))].sort();
+  const report=(t,ok=false)=>{msg.style.display='block';msg.style.color=ok?'var(--accent)':'var(--text)';msg.textContent=t;};
+  if(!SESION||!SESION.token||SESION.exp<=Date.now()){
+    report('Inicia sesión antes de despachar.');if(btn)btn.disabled=false;return false;
+  }
+  if(!/^[1-9][0-9]{0,11}$/.test(cod)||!guia||guia.length>100||/[\x00-\x1f\x7f]/.test(guia)||
+    !['MANUAL','SELECCION','GRUPO'].includes(req.modo)||!cods.includes(cod)||cods.some(c=>!/^[1-9][0-9]{0,11}$/.test(c))||
+    (req.modo==='GRUPO')!==(cods.length>1)){
+    report('COD, guía o grupo inválido. No se ha despachado.');if(btn)btn.disabled=false;return false;
+  }
+  if(cods.some(c=>v242DispatchBusy.has(c))){report('Despacho en curso. No repetir.');return false;}
+  cods.forEach(c=>v242DispatchBusy.add(c));if(btn)btn.disabled=true;
+  report('Verificando y procesando despacho V242…');
+  try{
+    const q={action:'despacharV242',token:SESION.token,modo:req.modo,cod,guia,cods:JSON.stringify(cods)};
+    if(req.imagen_base64)q.imagen_base64=req.imagen_base64;
+    if(req.factura)q.factura=req.factura;
+    if(req.grupoConfirmado)q.grupoConfirmado='SI';
+    const r=await scriptPOSTjson(q,120000);
+    if(!r||r.ok!==true||r.estado!=='FINAL'||r.correoConfirmado!==true||r.guia!==guia||
+       !Array.isArray(r.cods)||JSON.stringify(r.cods.map(String).sort())!==JSON.stringify(cods))
+      throw Error(r&&r.error||'Cierre no confirmado');
+    report('Despacho confirmado · COD '+cods.join(' / ')+' · '+guia,true);
+    return true;
+  }catch(e){
+    report('Sin confirmación de despacho. Conserva la misma guía y consulta el estado; no reenvíes por otra vía. '+String(e.message||'Error de conexión'));
+    return false;
+  }finally{cods.forEach(c=>v242DispatchBusy.delete(c));if(btn)btn.disabled=false;}
+}
+
 async function confirmarEnvioSeleccion(){
   const unlock=document.getElementById('es-unlock').value.trim().toUpperCase();
   const errEl=document.getElementById('es-unlock-error');
@@ -9254,100 +9293,8 @@ async function confirmarEnvioSeleccion(){
   const direccion=pedidoEncontrado.direccion||DIRECCIONES_AUTO[agUpper]||pedidoEncontrado.agencia;
   const guia=necesitaCupon?cupon:'GUIA-'+pedidoEncontrado.cod;
 
-  msgEl.style.display='block';
-  msgEl.style.background='var(--surface2)';
-  msgEl.style.color='var(--muted)';
-  msgEl.innerHTML='<span class="spinner">↻</span> Registrando y enviando a Make...';
-
-  const fecha=getFechaHora();
-  const params=new URLSearchParams({
-    tipo_operacion:'Enviado',
-    cod:pedidoEncontrado.cod,
-    nombre:pedidoEncontrado.nombre,
-    cedula:pedidoEncontrado.cedula,
-    celular:pedidoEncontrado.celular,
-    agencia:pedidoEncontrado.agencia,
-    direccion:direccion,
-    nombre_retira:pedidoEncontrado.retiraNombre,
-    ci_retira:pedidoEncontrado.retiraCi,
-    cel_retira:pedidoEncontrado.retiraCel,
-    numero_guia:guia,
-    usuario:USUARIOS[unlock],
-    fecha:fecha
-  });
-
-  try{
-    // 1. Guardar en PEDIDOS via JSONP para confirmar escritura
-    const resPedido=await scriptGETjson({
-      action:'addPedido',
-      nombre:pedidoEncontrado.nombre,
-      cedula:pedidoEncontrado.cedula,
-      correo:pedidoEncontrado.correo||'',
-      cod:pedidoEncontrado.cod,
-      numero_guia:guia,
-      agencia:pedidoEncontrado.agencia,
-      status:'Enviado',
-      celular:pedidoEncontrado.celular,
-      fecha:fecha,
-      descripcion:'Envio por seleccion '+USUARIOS[unlock],
-      nombre_envio:pedidoEncontrado.esMismo?'':pedidoEncontrado.retiraNombre,
-      cel_envio:pedidoEncontrado.esMismo?'':pedidoEncontrado.retiraCel,
-      ci_envio:pedidoEncontrado.esMismo?'':pedidoEncontrado.retiraCi,
-      direccion:direccion,
-      usuario:USUARIOS[unlock]
-    });
-    if(!resPedido.ok) throw new Error('No se pudo guardar en PEDIDOS: '+(resPedido.error||''));
-
-    // Eliminar de PRODUCCION ya que el pedido se está marcando como Enviado
-    try{ await eliminarDeProduccion(pedidoEncontrado.cod); }catch(e){ console.warn('eliminarProduccion error:',e); }
-
-    // 2. Enviar a Make con exactamente los mismos campos que el manual
-    const makeBody=new FormData();
-    makeBody.append('tipo_operacion','Enviado');
-    makeBody.append('status','Enviado');
-    makeBody.append('nombre',pedidoEncontrado.nombre);
-    makeBody.append('correo',pedidoEncontrado.correo||'');
-    makeBody.append('cedula',pedidoEncontrado.cedula);
-    makeBody.append('celular',pedidoEncontrado.celular);
-    makeBody.append('agencia',pedidoEncontrado.agencia);
-    makeBody.append('direccion_agencia',direccion);
-    makeBody.append('diferente_envio',pedidoEncontrado.esMismo?'no':'si');
-    makeBody.append('nombre_envio',pedidoEncontrado.esMismo?'':pedidoEncontrado.retiraNombre);
-    makeBody.append('ci_envio',pedidoEncontrado.esMismo?'':pedidoEncontrado.retiraCi);
-    makeBody.append('cel_envio',pedidoEncontrado.esMismo?'':pedidoEncontrado.retiraCel);
-    makeBody.append('codigo',pedidoEncontrado.cod);
-    makeBody.append('numero_guia',guia);
-    makeBody.append('descripcion',pedidoEncontrado.descripcion||'Envio por seleccion');
-    makeBody.append('urgente','NO');
-    makeBody.append('selector_agregar_arte','no');
-    makeBody.append('nombre_arte','');
-    makeBody.append('usuario',USUARIOS[unlock]);
-    makeBody.append('fecha',fecha);
-    const procR=await enviarAProceso(makeBody,'Enviado');
- if(!procR.ok) throw new Error('No se pudo enviar la guía: '+(procR.error||'sin detalle'));
- if(procR.avisos&&procR.avisos.length) console.warn('Avisos del proceso de envío:',procR.avisos);
-    msgEl.style.background='var(--surface2)';
-    msgEl.style.border='1px solid #1a4a2a';
-    msgEl.style.color='var(--accent)';
-    msgEl.innerHTML=`✅ Enviado · COD ${pedidoEncontrado.cod} · ${USUARIOS[unlock]}`;
-
-    // Notificar al cliente por WhatsApp
-    try{
-      if(pedidoEncontrado.celular){
-        const waBody=new FormData();
-        waBody.append('celular', pedidoEncontrado.celular||'');
-        waBody.append('nombre', pedidoEncontrado.nombre||'');
-        waBody.append('mensaje', `Hola ${pedidoEncontrado.nombre||''} Somos IKOA BRAND. Tu pedido ya fue enviado a la agencia o servicio solicitado. Para mas detalle revisa tu correo. Gracias`);
-        await fetch('https://hook.us2.make.com/mfcykwoz8ghmo59b9cmbljxb8i7vol7m',{method:'POST',body:waBody,mode:'no-cors'});
-      }
-    }catch(waErr){ console.warn('WhatsApp webhook error:',waErr); }
-
-    setTimeout(()=>cancelarEnvioSeleccion(),4000);
-  }catch(e){
-    msgEl.style.background='#2a1010';
-    msgEl.style.color='var(--danger)';
-    msgEl.innerHTML='✗ Error: '+e.message;
-  }
+  const ok=await v242DespachoUI_({modo:'SELECCION',cod:pedidoEncontrado.cod,guia},msgEl,null);
+  if(ok)setTimeout(()=>cancelarEnvioSeleccion(),2500);
 }
 function scriptGETjson(params, timeoutMs){
   return new Promise((resolve,reject)=>{
@@ -10920,41 +10867,13 @@ async function tallerGuiaConfirmar(){
   var numEl=document.getElementById('tg-num'), cupon=numEl?numEl.value.trim().toUpperCase():'';
   if(necesita&&!cupon){err('Ingresa el número de guía');return;}
   var guia=necesita?cupon:'GUIA-'+t.cod, agU=String(p.agencia||g.agencia||'').toUpperCase(), direccion=p.direccion||DIRECCIONES_AUTO[agU]||p.agencia||g.agencia, fecha=getFechaHora();
-  btn.disabled=true; btn.style.opacity=.5;
+  btn.style.opacity=.5;
   try{
-    msg.innerHTML='<span class="spinner">↻</span> Subiendo la guía a la carpeta de envíos...';
-    var form=new FormData(); form.append('action','subirGuiaEnvio'); form.append('codigo',t.cod); form.append('usuario',usuario); form.append('imagen_base64',t.jpg.split(',')[1]);
-    var r0=await fetch(SCRIPT_URL,{method:'POST',body:form}), j0=await r0.json(); if(!j0.ok)throw new Error('No se pudo subir la foto: '+(j0.error||''));
-    msg.innerHTML='<span class="spinner">↻</span> Registrando el envío y avisando al cliente...';
-    var resP=await scriptGETjson({action:'addPedido',nombre:p.nombre,cedula:p.cedula,correo:p.correo||'',cod:t.cod,numero_guia:guia,agencia:p.agencia,status:'Enviado',celular:p.celular,fecha:fecha,descripcion:'Envio desde Taller '+usuario+(tallerLlevaFactura(g)?' · CON FACTURA'+(facNum?' '+facNum:''):''),
-      nombre_envio:p.esMismo?'':p.retiraNombre,cel_envio:p.esMismo?'':p.retiraCel,ci_envio:p.esMismo?'':p.retiraCi,direccion:direccion,usuario:usuario});
-    if(!resP.ok)throw new Error('No se pudo guardar en PEDIDOS: '+(resP.error||''));
-    if(necesita){ try{ guiaAprender(t.texto,cupon,agU,t.sug); (window._guiaHist=window._guiaHist||[]).push({a:agU,g:cupon}); }catch(e){} }
-    try{ await tallerCosturaOk(t.cod); }catch(e){}
-    try{ await eliminarDeProduccion(t.cod); }catch(e){ console.warn('eliminarProduccion error:',e); }
-    var mb=new FormData();
-    mb.append('tipo_operacion','Enviado'); mb.append('status','Enviado'); mb.append('nombre',p.nombre); mb.append('correo',p.correo||''); mb.append('cedula',p.cedula); mb.append('celular',p.celular);
-    mb.append('agencia',p.agencia); mb.append('direccion_agencia',direccion); mb.append('diferente_envio',p.esMismo?'no':'si'); mb.append('nombre_envio',p.esMismo?'':p.retiraNombre);
-    mb.append('ci_envio',p.esMismo?'':p.retiraCi); mb.append('cel_envio',p.esMismo?'':p.retiraCel); mb.append('codigo',t.cod); mb.append('numero_guia',guia);
-    if(uni.cods.length)mb.append('cods_extra',uni.cods.join(' + '));
-    mb.append('descripcion',(p.descripcion||'Envio desde Taller')+(uni.cods.length?' · ENVÍO CONJUNTO con COD '+uni.cods.join(' + '):'')+(tallerLlevaFactura(g)?' · CON FACTURA'+(facNum?' '+facNum:''):'')); mb.append('urgente','NO'); mb.append('selector_agregar_arte','no'); mb.append('nombre_arte',''); mb.append('usuario',usuario); mb.append('fecha',fecha);
-    var pr=await enviarAProceso(mb,'Enviado'); if(!pr.ok)throw new Error('No se pudo enviar la guía: '+(pr.error||'sin detalle'));
-    for(var ui=0;ui<uni.cods.length;ui++){   // pedidos unidos: mismo envío y misma guía, sin segundo correo
-      var cs=uni.cods[ui], gs=tallerGrupos[cs]; if(!gs)continue; msg.innerHTML='<span class="spinner">↻</span> Registrando también el COD '+prodEsc(cs)+'...';
-      var ps=null; try{ var dd=await scriptGETjson({action:'buscarPedido',cod:cs},20000); if(dd&&dd.ok)ps=dd; }catch(e){}
-      if(!ps){ var em=!gs.retira||gs.retira===gs.nombre; ps={cod:cs,nombre:gs.nombre,cedula:gs.cedula,correo:gs.correo||'',celular:gs.celular,agencia:gs.agencia,direccion:'',descripcion:'',retiraNombre:gs.retira||gs.nombre,retiraCi:gs.retiraCi||gs.cedula,retiraCel:gs.retiraCel||gs.celular,esMismo:em}; }
-      var dsc='Envio conjunto con COD '+t.cod+' desde Taller '+usuario;
-      var r1=await scriptGETjson({action:'addPedido',nombre:ps.nombre,cedula:ps.cedula,correo:ps.correo||'',cod:cs,numero_guia:guia,agencia:ps.agencia,status:'Enviado',celular:ps.celular,fecha:fecha,descripcion:dsc,nombre_envio:ps.esMismo?'':ps.retiraNombre,cel_envio:ps.esMismo?'':ps.retiraCel,ci_envio:ps.esMismo?'':ps.retiraCi,direccion:direccion,usuario:usuario});
-      if(!r1.ok)throw new Error('COD '+cs+': no se pudo guardar en PEDIDOS: '+(r1.error||''));
-      try{ await tallerCosturaOk(cs); }catch(e){}
-      try{ await eliminarDeProduccion(cs); }catch(e){ console.warn('eliminarProduccion error:',e); }
-      var mb2=new FormData(); [['tipo_operacion','Enviado'],['status','Enviado'],['nombre',ps.nombre],['correo',ps.correo||''],['cedula',ps.cedula],['celular',ps.celular],['agencia',ps.agencia],['direccion_agencia',direccion],['diferente_envio',ps.esMismo?'no':'si'],['nombre_envio',ps.esMismo?'':ps.retiraNombre],['ci_envio',ps.esMismo?'':ps.retiraCi],['cel_envio',ps.esMismo?'':ps.retiraCel],['codigo',cs],['numero_guia',guia],['descripcion',dsc],['urgente','NO'],['selector_agregar_arte','no'],['nombre_arte',''],['usuario',usuario],['fecha',fecha],['sin_correo','si']].forEach(function(kv){mb2.append(kv[0],kv[1])});
-      var pr2=await enviarAProceso(mb2,'Enviado'); if(!pr2.ok)throw new Error('COD '+cs+': '+(pr2.error||'no se pudo registrar el envío'));
-    }
-    try{ if(p.celular){ var wa=new FormData(); wa.append('celular',p.celular||''); wa.append('nombre',p.nombre||''); wa.append('mensaje','Hola '+(p.nombre||'')+' Somos IKOA BRAND. Tu pedido ya fue enviado a la agencia o servicio solicitado. Para mas detalle revisa tu correo. Gracias'); await fetch('https://hook.us2.make.com/mfcykwoz8ghmo59b9cmbljxb8i7vol7m',{method:'POST',body:wa,mode:'no-cors'}); } }catch(e){ console.warn('WhatsApp webhook error:',e); }
-    msg.innerHTML='<span style="color:var(--accent);font-weight:800">✅ Enviado · COD '+prodEsc(t.cod)+' · '+prodEsc(usuario)+'</span>';
-    setTimeout(function(){ tallerCerrarGuia(); cargarTaller(); },2500);
-  }catch(e){ msg.innerHTML='<span style="color:var(--danger)">✗ '+prodEsc(e.message)+'</span>'; btn.disabled=false; btn.style.opacity=1; }
+    const cods=[String(t.cod),...uni.cods.map(String)];
+    const ok=await v242DespachoUI_({modo:cods.length>1?'GRUPO':'SELECCION',cod:t.cod,guia,cods,
+      imagen_base64:t.jpg.split(',')[1],factura:facNum,grupoConfirmado:!!(uni.faltan.length||uni.pend.length)},msg,btn);
+    if(ok)setTimeout(function(){tallerCerrarGuia();cargarTaller();},2500);
+  }finally{btn.style.opacity=1;}
 }
 /* ===== Aprobaciones: botón "Ver pedido" (vista previa estilo COD, sin aprobar) ===== */
 window._aproVer=window._aproVer||{};
